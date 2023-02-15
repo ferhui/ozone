@@ -41,6 +41,7 @@ import org.apache.hadoop.ozone.om.helpers.OmDeleteKeys;
 import org.apache.hadoop.ozone.om.helpers.OmKeyArgs;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyLocationInfo;
+import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartCommitUploadPartInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadCompleteInfo;
@@ -1136,4 +1137,15 @@ public interface OzoneManagerProtocol
    */
   boolean setSafeMode(SafeModeAction action, boolean isChecked)
       throws IOException;
+
+  /**
+   * Returns a list of lifecycle configurations for a specific user,
+   * Or return all if the calling user is an admin and no userName passed.
+   *
+   * @param userName will be used to filter rules that belongs to the user.
+   * @return The list of lifecycle configurations belongs to the user.
+   * @throws IOException
+   */
+  List<OmLifecycleConfiguration> listLifeCycleConfigurationsByUser(
+          String userName) throws IOException;
 }
