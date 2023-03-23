@@ -1147,5 +1147,5 @@ public interface OzoneManagerProtocol
    * @throws IOException
    */
   List<OmLifecycleConfiguration> listLifeCycleConfigurationsByUser(
-          String userName) throws IOException;
+      String userName, String prevKey, int maxKeys) throws IOException;
 }

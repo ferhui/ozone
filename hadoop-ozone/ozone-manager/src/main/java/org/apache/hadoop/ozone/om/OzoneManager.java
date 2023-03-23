@@ -189,6 +189,8 @@ import org.apache.hadoop.hdds.security.exception.OzoneSecurityException;
 import org.apache.hadoop.hdds.utils.TransactionInfo;
 import org.apache.hadoop.ozone.om.ratis.OzoneManagerRatisServer;
 import org.apache.hadoop.ozone.om.ratis.utils.OzoneManagerRatisUtils;
+import org.apache.hadoop.ozone.om.retention.RetentionManager;
+import org.apache.hadoop.ozone.om.retention.RetentionManagerImpl;
 import org.apache.hadoop.ozone.om.upgrade.OMLayoutVersionManager;
 import org.apache.hadoop.ozone.om.upgrade.OMUpgradeFinalizer;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerAdminProtocolProtos.OzoneManagerAdminService;
@@ -227,6 +229,7 @@ import org.apache.hadoop.security.UserGroupInformation.AuthenticationMethod;
 import org.apache.hadoop.security.authentication.client.AuthenticationException;
 import org.apache.hadoop.security.token.Token;
 import org.apache.hadoop.util.KMSUtil;
+import org.apache.hadoop.util.ReflectionUtils;
 import org.apache.hadoop.util.Time;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -260,6 +263,9 @@ import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_FLEXIBLE_FQDN_RESOLU
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_FLEXIBLE_FQDN_RESOLUTION_ENABLED_DEFAULT;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_KEY_PREALLOCATION_BLOCKS_MAX;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_KEY_PREALLOCATION_BLOCKS_MAX_DEFAULT;
+import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_CLASS;
+import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_DEFAULT;
+import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_SCM_BLOCK_SIZE;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_SCM_BLOCK_SIZE_DEFAULT;
 import static org.apache.hadoop.ozone.OzoneConsts.DB_TRANSIENT_MARKER;
@@ -481,6 +487,8 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
   // Used in MiniOzoneCluster testing
   private State omState;
   private Thread emptier;
+
+  private RetentionManager retentionManager;
 
   private static final int MSECS_PER_MINUTE = 60 * 1000;
 
@@ -1704,6 +1712,8 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
       omS3gGrpcServer.start();
       isOmGrpcServerRunning = true;
     }
+    startRetentionService(configuration);
+
     registerMXBean();
 
     startJVMPauseMonitor();
@@ -1777,6 +1787,7 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     isOmRpcServerRunning = true;
 
     startTrashEmptier(configuration);
+    startRetentionService(configuration);
     registerMXBean();
 
     if (isOmGrpcServerEnabled) {
@@ -2091,6 +2102,37 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
   }
 
   /**
+   * Initializes and starts the retention manager,
+   * that deletes expired keys periodically.
+   * @param conf
+   */
+  private void startRetentionService(OzoneConfiguration conf) throws IOException {
+    long retentionIntervalSeconds = conf.getLong(
+        OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY,
+        OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_DEFAULT);
+    if (retentionIntervalSeconds == 0) {
+      LOG.info("Retention service interval set to 0. service will not start");
+      return;
+    } else if (retentionIntervalSeconds < 0) {
+      throw new IOException(
+          "Cannot start retention manager with negative interval.");
+    }
+
+    Class<? extends RetentionManager> klass = conf.getClass(
+        OZONE_RETENTION_MANAGER_CLASS, RetentionManagerImpl.class,
+        RetentionManager.class);
+
+    this.retentionManager = ReflectionUtils.newInstance(klass, conf);
+
+    if (this.retentionManager instanceof RetentionManagerImpl) {
+      RetentionManagerImpl rm = (RetentionManagerImpl) this.retentionManager;
+      rm.init(conf, this);
+    }
+
+    this.retentionManager.start();
+  }
+
+  /**
    * Starts a Trash Emptier thread that does an fs.trashRoots and performs
    * checkpointing & deletion.
    */
@@ -2249,6 +2291,7 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
         multiTenantManager.stop();
       }
       stopTrashEmptier();
+      stopRetentionService();
       metadataManager.stop();
       omSnapshotManager.close();
       metrics.unRegister();
@@ -2942,8 +2985,8 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
 
   @Override
   public List<OmLifecycleConfiguration> listLifeCycleConfigurationsByUser(
-          String userName) throws IOException {
-    throw new UnsupportedOperationException("Not implemented yet");
+      String userName, String prevKey, int maxKeys) throws IOException {
+    return new ArrayList<>();
   }
 
   @Override
@@ -3785,6 +3828,7 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
       keyManager.start(configuration);
       startSecretManagerIfNecessary();
       startTrashEmptier(configuration);
+      startRetentionService(configuration);
       throw e;
     }
 
@@ -3921,6 +3965,13 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     }
   }
 
+  private void stopRetentionService() {
+    if (this.retentionManager != null) {
+      this.retentionManager.stop();
+      this.retentionManager = null;
+    }
+  }
+
   /**
    * Replace the current OM DB with the new DB checkpoint.
    *
@@ -4020,6 +4071,7 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     keyManager.start(configuration);
     startSecretManagerIfNecessary();
     startTrashEmptier(configuration);
+    startRetentionService(configuration);
 
     // Set metrics and start metrics back ground thread
     metrics.setNumVolumes(metadataManager.countRowsInTable(metadataManager

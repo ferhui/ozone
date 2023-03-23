@@ -28,11 +28,14 @@ import java.util.stream.Collectors;
  */
 public class OmLifecycleConfiguration {
   public static final int LC_MAX_RULES = 1000;
+  private String volume;
   private String bucket;
   private String owner;
   private List<OmLCRule> rules;
 
-  OmLifecycleConfiguration(String bucket, String owner, List<OmLCRule> rules) {
+  OmLifecycleConfiguration(String volume, String bucket, String owner,
+       List<OmLCRule> rules) {
+    this.volume = volume;
     this.bucket = bucket;
     this.owner = owner;
     this.rules = rules;
@@ -62,13 +65,25 @@ public class OmLifecycleConfiguration {
     this.owner = owner;
   }
 
+  public String getVolume() {
+    return volume;
+  }
+
+  public void setVolume(String volume) {
+    this.volume = volume;
+  }
+
   public boolean isValid() {
     // TODO: consider refactor and raise different exception based on the issue.
-    if (StringUtils.isEmpty(bucket)) {
+    if (StringUtils.isBlank(volume)) {
       return false;
     }
 
-    if (StringUtils.isEmpty(owner)) {
+    if (StringUtils.isBlank(bucket)) {
+      return false;
+    }
+
+    if (StringUtils.isBlank(owner)) {
       return false;
     }
 
@@ -97,6 +112,7 @@ public class OmLifecycleConfiguration {
   @Override
   public String toString() {
     return "OmLifecycleConfiguration{" +
+        "volume='" + volume + '\'' +
         "bucket='" + bucket + '\'' +
         ", owner='" + owner + '\'' +
         '}';
@@ -106,14 +122,21 @@ public class OmLifecycleConfiguration {
    * Builder of OmLifecycleConfiguration.
    */
   public static class Builder {
+    private String volume;
     private String bucket;
     private String owner;
     private List<OmLCRule> rules;
 
     public Builder() {
+      this.volume = "";
       this.bucket = "";
       this.owner = "";
       this.rules = new ArrayList<>();
+    }
+
+    public Builder setVolume(String volumeName) {
+      this.volume = volumeName;
+      return this;
     }
 
     public Builder setBucket(String bucketName) {
@@ -137,7 +160,7 @@ public class OmLifecycleConfiguration {
     }
 
     public OmLifecycleConfiguration build() {
-      return new OmLifecycleConfiguration(bucket, owner, rules);
+      return new OmLifecycleConfiguration(volume, bucket, owner, rules);
     }
   }
 }

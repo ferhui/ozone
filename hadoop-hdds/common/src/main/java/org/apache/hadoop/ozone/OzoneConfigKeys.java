@@ -676,6 +676,26 @@ public final class OzoneConfigKeys {
       "hdds.scmclient.failover.max.retry";
 
 
+  public static final String OZONE_RETENTION_MANAGER_CLASS =
+      "ozone.retention.manager.class";
+
+  public static final String OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY =
+      "ozone.retention.manager.interval.seconds";
+
+  public static final long OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_DEFAULT =
+      0L;
+
+  public static final String OZONE_RETENTION_MANAGER_POOL_SIZE_KEY =
+      "ozone.retention.manager.pool.size";
+
+  public static final int OZONE_RETENTION_MANAGER_POOL_SIZE_DEFAULT = 10;
+
+  public static final String OZONE_RETENTION_MANAGER_ITERATOR_MAX_ENTRIES_KEY =
+      "ozone.retention.manager.iterator.max.entries";
+
+  public static final int OZONE_RETENTION_MANAGER_ITERATOR_MAX_ENTRIES_DEFAULT =
+      1000;
+
   /**
    * There is no need to instantiate this class.
    */

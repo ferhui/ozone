@@ -2542,8 +2542,8 @@ public final class OzoneManagerProtocolClientSideTranslatorPB
 
   @Override
   public List<OmLifecycleConfiguration> listLifeCycleConfigurationsByUser(
-          String userName) throws IOException {
-    throw new UnsupportedOperationException("Not implemented yet");
+      String userName, String prevKey, int maxKeys) throws IOException {
+    return new ArrayList<>();
   }
 
   @VisibleForTesting

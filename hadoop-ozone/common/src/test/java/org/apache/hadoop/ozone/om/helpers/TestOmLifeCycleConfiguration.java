@@ -35,63 +35,63 @@ public class TestOmLifeCycleConfiguration {
   @Test
   public void testCreateValidOmLCExpiration() {
     OmLCExpiration exp1 = new OmLCExpiration.Builder()
-            .setDays(30)
-            .build();
+        .setDays(30)
+        .build();
     assertTrue(exp1.isValid(), "Expected a valid expiration with days only passed");
 
     OmLCExpiration exp2 = new OmLCExpiration.Builder()
-            .setDate("10/10/2025")
-            .build();
+        .setDate("10/10/2025")
+        .build();
     assertTrue(exp2.isValid(), "Expected a valid expiration with a date");
   }
 
   @Test
   public void testCreateInValidOmLCExpiration() {
     OmLCExpiration exp1 = new OmLCExpiration.Builder()
-            .setDays(30)
-            .setDate("10/10/2025")
-            .build();
+        .setDays(30)
+        .setDate("10/10/2025")
+        .build();
     assertFalse(exp1.isValid(), "Expected invalid expiration with days and date passed");
 
     OmLCExpiration exp2 = new OmLCExpiration.Builder()
-            .setDays(-1)
-            .build();
+        .setDays(-1)
+        .build();
     assertFalse(exp2.isValid(), "Expected invalid expiration with negative days");
 
     OmLCExpiration exp3 = new OmLCExpiration.Builder()
-            .setDate(null)
-            .build();
+        .setDate(null)
+        .build();
     assertFalse(exp3.isValid(), "Expected invalid expiration with null date");
 
     OmLCExpiration exp4 = new OmLCExpiration.Builder()
-            .setDate("")
-            .build();
+        .setDate("")
+        .build();
     assertFalse(exp4.isValid(), "Expected invalid expiration with empty date");
 
     OmLCExpiration exp5 = new OmLCExpiration.Builder()
-            .build();
+        .build();
     assertFalse(exp5.isValid(), "Expected invalid expiration with 0 days and empty date");
   }
 
   @Test
   public void testCreateValidOmLCRule() {
     OmLCExpiration exp = new OmLCExpiration.Builder()
-            .setDays(30)
-            .build();
+        .setDays(30)
+        .build();
 
     OmLCRule r1 = new OmLCRule.Builder()
-            .setId("remove Spark logs after 30 days")
-            .setEnabled(true)
-            .setPrefix("/spark/logs")
-            .setExpiration(exp)
-            .build();
+        .setId("remove Spark logs after 30 days")
+        .setEnabled(true)
+        .setPrefix("/spark/logs")
+        .setExpiration(exp)
+        .build();
     assertTrue(r1.isValid(), "Expected a valid rule");
 
     // Empty id should generate a 48 (default) bit one.
     OmLCRule r2 = new OmLCRule.Builder()
-            .setEnabled(true)
-            .setExpiration(exp)
-            .build();
+        .setEnabled(true)
+        .setExpiration(exp)
+        .build();
 
     assertTrue(r2.isValid(), "Expected a valid rule");
     assertEquals(OmLCRule.LC_ID_LENGTH, r2.getId().length(),
@@ -102,50 +102,51 @@ public class TestOmLifeCycleConfiguration {
   @Test
   public void testCreateInValidOmLCRule() {
     OmLCExpiration exp = new OmLCExpiration.Builder()
-            .setDays(30)
-            .build();
+        .setDays(30)
+        .build();
 
     char[] id = new char[OmLCRule.LC_ID_MAX_LENGTH + 1];
     Arrays.fill(id, 'a');
 
     OmLCRule r1 = new OmLCRule.Builder()
-            .setId(new String(id))
-            .setExpiration(exp)
-            .build();
+        .setId(new String(id))
+        .setExpiration(exp)
+        .build();
     assertFalse(r1.isValid(), "Expected invalid rule with a long id");
 
     OmLCRule r2 = new OmLCRule.Builder()
-            .setId("remove Spark logs after 30 days")
-            .setEnabled(true)
-            .setPrefix("/spark/logs")
-            .setExpiration(null)
-            .build();
+        .setId("remove Spark logs after 30 days")
+        .setEnabled(true)
+        .setPrefix("/spark/logs")
+        .setExpiration(null)
+        .build();
     assertFalse(r2.isValid(), "Expected invalid rule with a null expiration");
 
     OmLCRule r3 = new OmLCRule.Builder()
-            .setId("remove Spark logs after 30 days")
-            .setEnabled(true)
-            .setPrefix("/spark/logs")
-            .setExpiration(new OmLCExpiration.Builder()
-                    .setDays(30)
-                    .setDate("10/10/2025")
-                    .build())
-            .build();
+        .setId("remove Spark logs after 30 days")
+        .setEnabled(true)
+        .setPrefix("/spark/logs")
+        .setExpiration(new OmLCExpiration.Builder()
+            .setDays(30)
+            .setDate("10/10/2025")
+            .build())
+        .build();
     assertFalse(r3.isValid(), "Expected invalid rule with an invalid expiration");
   }
 
   @Test
   public void testCreateValidLCConfiguration() {
     OmLifecycleConfiguration lcc = new OmLifecycleConfiguration.Builder()
-            .setBucket("/s3v/spark")
-            .setOwner("ozone")
-            .setRules(Collections.singletonList(new OmLCRule.Builder()
-                    .setId("spark logs")
-                    .setExpiration(new OmLCExpiration.Builder()
-                            .setDays(30)
-                            .build())
-                    .build()))
-            .build();
+        .setVolume("s3v")
+        .setBucket("spark")
+        .setOwner("ozone")
+        .setRules(Collections.singletonList(new OmLCRule.Builder()
+            .setId("spark logs")
+            .setExpiration(new OmLCExpiration.Builder()
+                .setDays(30)
+                .build())
+            .build()))
+        .build();
 
     assertTrue(lcc.isValid(), "Expected a valid lifecycle configuration");
   }
@@ -153,11 +154,19 @@ public class TestOmLifeCycleConfiguration {
   @Test
   public void testCreateInValidLCConfiguration() {
     OmLCRule rule = new OmLCRule.Builder()
-            .setId("spark logs")
-            .setExpiration(new OmLCExpiration.Builder().setDays(30).build())
-            .build();
+        .setId("spark logs")
+        .setExpiration(new OmLCExpiration.Builder().setDays(30).build())
+        .build();
 
     List<OmLCRule> rules = Collections.singletonList(rule);
+
+    OmLifecycleConfiguration lcc0 = new OmLifecycleConfiguration.Builder()
+        .setBucket("spark")
+        .setOwner("ozone")
+        .setRules(rules)
+        .build();
+    assertFalse(lcc0.isValid(),
+        "Expected invalid lifecycle configuration missing volume");
 
     OmLifecycleConfiguration lcc1 = new OmLifecycleConfiguration.Builder()
             .setOwner("ozone")
@@ -167,17 +176,19 @@ public class TestOmLifeCycleConfiguration {
             "Expected invalid lifecycle configuration missing bucket");
 
     OmLifecycleConfiguration lcc2 = new OmLifecycleConfiguration.Builder()
-            .setBucket("/s3v/spark")
-            .setRules(rules)
-            .build();
+        .setVolume("s3v")
+        .setBucket("spark")
+        .setRules(rules)
+        .build();
     assertFalse(lcc2.isValid(),
             "Expected invalid lifecycle configuration missing owner");
 
     OmLifecycleConfiguration lcc3 = new OmLifecycleConfiguration.Builder()
-            .setBucket("/s3v/spark")
-            .setOwner("ozone")
-            .setRules(Collections.emptyList())
-            .build();
+        .setVolume("s3v")
+        .setBucket("spark")
+        .setOwner("ozone")
+        .setRules(Collections.emptyList())
+        .build();
     assertFalse(lcc3.isValid(),
             "Expected invalid lifecycle configuration missing rules");
 
@@ -191,10 +202,11 @@ public class TestOmLifeCycleConfiguration {
       rules4.add(r);
     }
     OmLifecycleConfiguration lcc4 = new OmLifecycleConfiguration.Builder()
-            .setBucket("/s3v/spark")
-            .setOwner("ozone")
-            .setRules(rules4)
-            .build();
+        .setVolume("s3v")
+        .setBucket("spark")
+        .setOwner("ozone")
+        .setRules(rules4)
+        .build();
     assertFalse(lcc4.isValid(),
             "Expected invalid lifecycle configuration exceeding "
                     + OmLifecycleConfiguration.LC_MAX_RULES + " rules");
@@ -203,15 +215,17 @@ public class TestOmLifeCycleConfiguration {
     // last rule is invalid.
     rules5.add(new OmLCRule.Builder().build());
     OmLifecycleConfiguration lcc5 = new OmLifecycleConfiguration.Builder()
-            .setBucket("/s3v/spark")
-            .setOwner("ozone")
-            .setRules(rules5)
-            .build();
+        .setVolume("s3v")
+        .setBucket("spark")
+        .setOwner("ozone")
+        .setRules(rules5)
+        .build();
     assertFalse(lcc5.isValid(),
             "Expected invalid lifecycle configuration with an invalid rule");
 
     OmLifecycleConfiguration lcc6 = new OmLifecycleConfiguration.Builder()
-        .setBucket("/s3v/spark")
+        .setVolume("s3v")
+        .setBucket("spark")
         .setOwner("ozone")
         .setRules(Collections.nCopies(2, rule))
         .build();

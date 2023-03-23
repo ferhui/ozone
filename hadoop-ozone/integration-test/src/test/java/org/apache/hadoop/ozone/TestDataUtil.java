@@ -34,8 +34,8 @@ import org.apache.hadoop.ozone.client.OzoneBucket;
 import org.apache.hadoop.ozone.client.OzoneClient;
 import org.apache.hadoop.ozone.client.OzoneVolume;
 import org.apache.hadoop.ozone.client.VolumeArgs;
-
 import org.apache.commons.lang3.RandomStringUtils;
+import org.apache.hadoop.ozone.om.OzoneManager;
 import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.om.helpers.BucketLayout;
 
@@ -93,7 +93,27 @@ public final class TestDataUtil {
     ObjectStore objectStore = client.getObjectStore();
     objectStore.createVolume(volumeName, volumeArgs);
     return objectStore.getVolume(volumeName);
+  }
 
+  public static OzoneBucket createBucket(OzoneClient client,
+      String volumeName, String bucketName) throws IOException {
+    return createBucket(client, volumeName, bucketName, BucketLayout.LEGACY);
+  }
+
+  public static OzoneBucket createBucket(OzoneClient client,
+      String volumeName, String bucketName, BucketLayout bucketLayout)
+      throws IOException {
+    ObjectStore objectStore = client.getObjectStore();
+    OzoneVolume volume = objectStore.getVolume(volumeName);
+
+    BucketArgs omBucketArgs;
+    BucketArgs.Builder builder = BucketArgs.newBuilder();
+    builder.setStorageType(StorageType.DISK);
+    builder.setBucketLayout(bucketLayout);
+    omBucketArgs = builder.build();
+
+    volume.createBucket(bucketName, omBucketArgs);
+    return volume.getBucket(bucketName);
   }
 
   public static void createKey(OzoneBucket bucket, String keyName,
