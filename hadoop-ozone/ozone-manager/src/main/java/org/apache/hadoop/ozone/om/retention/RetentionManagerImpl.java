@@ -486,7 +486,6 @@ public class RetentionManagerImpl implements RetentionManager {
 
   private final class LifeCycleConfigurationIterator implements
       Iterator<OmLifecycleConfiguration> {
-
     private final String userName;
     private OmLifecycleConfiguration currentValue;
     private Iterator<OmLifecycleConfiguration> currentIterator;
@@ -502,7 +501,8 @@ public class RetentionManagerImpl implements RetentionManager {
     public boolean hasNext() {
       if (!currentIterator.hasNext() && currentValue != null) {
         try {
-          currentIterator = getNextList(currentValue.getBucket()).iterator();
+          currentIterator = getNextList(currentValue.getFormattedKey())
+              .iterator();
         } catch (IOException e) {
           throw new RuntimeException(e);
         }

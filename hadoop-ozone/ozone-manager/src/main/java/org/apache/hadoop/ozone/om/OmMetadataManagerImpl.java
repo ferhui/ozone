@@ -60,6 +60,7 @@ import org.apache.hadoop.ozone.ClientVersion;
 import org.apache.hadoop.ozone.OmUtils;
 import org.apache.hadoop.ozone.OzoneConsts;
 import org.apache.hadoop.ozone.common.BlockGroup;
+import org.apache.hadoop.ozone.om.codec.OmLifecycleConfigurationCodec;
 import org.apache.hadoop.ozone.om.codec.TokenIdentifierCodec;
 import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.om.exceptions.OMException.ResultCodes;
@@ -70,6 +71,7 @@ import org.apache.hadoop.ozone.om.helpers.OmDBUserPrincipalInfo;
 import org.apache.hadoop.ozone.om.helpers.OmDirectoryInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyLocationInfoGroup;
+import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUpload;
 import org.apache.hadoop.ozone.om.helpers.OmPrefixInfo;
@@ -157,6 +159,9 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
    * |----------------------------------------------------------------------|
    * | transactionInfoTable| #TRANSACTIONINFO -> OMTransactionInfo          |
    * |----------------------------------------------------------------------|
+   * | lccTable            | /volume/bucket -> LifeCycleConfigurationInfo   |
+   * |----------------------------------------------------------------------|
+   *
    *
    * Multi-Tenant Tables:
    * |----------------------------------------------------------------------|
@@ -215,6 +220,8 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
   public static final String DELETED_TABLE = "deletedTable";
   public static final String OPEN_KEY_TABLE = "openKeyTable";
   public static final String MULTIPARTINFO_TABLE = "multipartInfoTable";
+  public static final String LIFECYCLE_CONFIGURATION_TABLE =
+      "lifecycleConfigurationTable";
   public static final String S3_SECRET_TABLE = "s3SecretTable";
   public static final String DELEGATION_TOKEN_TABLE = "dTokenTable";
   public static final String PREFIX_TABLE = "prefixTable";
@@ -259,7 +266,8 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
       TENANT_STATE_TABLE,
       SNAPSHOT_INFO_TABLE,
       SNAPSHOT_RENAMED_TABLE,
-      COMPACTION_LOG_TABLE
+      COMPACTION_LOG_TABLE,
+      LIFECYCLE_CONFIGURATION_TABLE
   };
 
   private DBStore store;
@@ -290,6 +298,8 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
   private Table snapshotInfoTable;
   private Table snapshotRenamedTable;
   private Table compactionLogTable;
+
+  private Table lifecycleConfigurationTable;
 
   private boolean isRatisEnabled;
   private boolean ignorePipelineinKey;
@@ -630,6 +640,7 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
         .addTable(SNAPSHOT_INFO_TABLE)
         .addTable(SNAPSHOT_RENAMED_TABLE)
         .addTable(COMPACTION_LOG_TABLE)
+        .addTable(LIFECYCLE_CONFIGURATION_TABLE)
         .addCodec(OzoneTokenIdentifier.class, TokenIdentifierCodec.get())
         .addCodec(OmKeyInfo.class, OmKeyInfo.getCodec(true))
         .addCodec(RepeatedOmKeyInfo.class, RepeatedOmKeyInfo.getCodec(true))
@@ -645,7 +656,9 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
         .addCodec(OmDBAccessIdInfo.class, OmDBAccessIdInfo.getCodec())
         .addCodec(OmDBUserPrincipalInfo.class, OmDBUserPrincipalInfo.getCodec())
         .addCodec(SnapshotInfo.class, SnapshotInfo.getCodec())
-        .addCodec(CompactionLogEntry.class, CompactionLogEntry.getCodec());
+        .addCodec(CompactionLogEntry.class, CompactionLogEntry.getCodec())
+        .addCodec(OmLifecycleConfiguration.class,
+            new OmLifecycleConfigurationCodec());
   }
 
   /**
@@ -762,6 +775,12 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
         String.class, CompactionLogEntry.class);
     checkTableStatus(compactionLogTable, COMPACTION_LOG_TABLE,
         addCacheMetrics);
+
+    lifecycleConfigurationTable =
+        this.store.getTable(LIFECYCLE_CONFIGURATION_TABLE, String.class,
+            OmLifecycleConfiguration.class, cacheType);
+    checkTableStatus(lifecycleConfigurationTable,
+        LIFECYCLE_CONFIGURATION_TABLE, addCacheMetrics);
   }
 
   /**
@@ -1448,7 +1467,48 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
     return result;
   }
 
-    /**
+  @Override
+  public List<OmLifecycleConfiguration> listLifecycleConfigurations(
+      String userName, String startKey, int maxKeys) throws IOException {
+
+    final List<OmLifecycleConfiguration> result = new ArrayList<>();
+
+    if (maxKeys <= 0) {
+      return result;
+    }
+
+    String seekKey = "";
+
+    if (!StringUtils.isBlank(startKey)) {
+      // prevKey will be in format volume/bucket
+      String[] tokens = startKey.split("/");
+      seekKey = getBucketKey(tokens[0], tokens[1]);
+    }
+
+    Iterator<Map.Entry<CacheKey<String>, CacheValue<OmLifecycleConfiguration>>>
+        iterator = lifecycleConfigurationTable.cacheIterator();
+
+    while (iterator.hasNext() && result.size() < maxKeys) {
+      Map.Entry<CacheKey<String>, CacheValue<OmLifecycleConfiguration>>
+          entry = iterator.next();
+      String key = entry.getKey().getCacheKey();
+      OmLifecycleConfiguration lcc = entry.getValue().getCacheValue();
+
+      if (lcc != null) {
+        if (key.compareTo(seekKey) > 0) {
+          if (!StringUtils.isBlank(userName) && !lcc.getOwner().equals(
+              userName)) {
+            continue;
+          }
+          result.add(lcc);
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /**
      * @return list of all volumes.
      */
   private List<OmVolumeArgs> listAllVolumes(String prefix, String startKey,
@@ -1942,6 +2002,12 @@ public class OmMetadataManagerImpl implements OMMetadataManager,
   @Override
   public Table<String, TransactionInfo> getTransactionInfoTable() {
     return transactionInfoTable;
+  }
+
+  @Override
+  public Table<String, OmLifecycleConfiguration>
+      getLifecycleConfigurationsTable() {
+    return lifecycleConfigurationTable;
   }
 
   @Override

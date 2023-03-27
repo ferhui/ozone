@@ -526,6 +526,8 @@ enum Status {
     INVALID_PATH = 93;
 
     TOO_MANY_BUCKETS = 94;
+
+    LIFECYCLE_CONFIGURATION_NOT_FOUND = 95;
 }
 
 /**
@@ -2119,6 +2121,34 @@ message OMLockDetailsProto {
   optional uint64 waitLockNanos    = 2;
   optional uint64 readLockNanos    = 3;
   optional uint64 writeLockNanos   = 4;
+}
+
+/**
+S3 lifecycles (filter, expiration, rule and configuration).
+ */
+message LifecycleFilter {
+  optional string prefix = 1;
+}
+
+message LifecycleExpiration {
+  optional uint32 days = 1;
+  optional string date = 2;
+}
+
+message LifecycleRule {
+  optional string id = 1;
+  optional string prefix = 2;
+  required bool enabled = 3;
+  optional LifecycleExpiration expiration = 4;
+  optional LifecycleFilter filter = 5;
+}
+
+message LifecycleConfiguration {
+  required string volume = 1;
+  required string bucket = 2;
+  required string owner = 3;
+  optional uint64 creationTime = 4;
+  repeated LifecycleRule rules = 5;
 }
 
 /**

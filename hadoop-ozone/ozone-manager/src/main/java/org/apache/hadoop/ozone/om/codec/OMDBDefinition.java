@@ -31,6 +31,7 @@ import org.apache.hadoop.ozone.om.helpers.OmDBAccessIdInfo;
 import org.apache.hadoop.ozone.om.helpers.OmDBUserPrincipalInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmDBTenantState;
+import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.helpers.OmVolumeArgs;
 import org.apache.hadoop.ozone.om.helpers.RepeatedOmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartKeyInfo;
@@ -240,6 +241,15 @@ public class OMDBDefinition extends DBDefinition.WithMap {
           CompactionLogEntry.class,
           CompactionLogEntry.getCodec());
 
+  public static final DBColumnFamilyDefinition<String, OmLifecycleConfiguration>
+      LIFECYCLE_CONFIGURATION_TABLE =
+      new DBColumnFamilyDefinition<>(
+          OmMetadataManagerImpl.LIFECYCLE_CONFIGURATION_TABLE,
+          String.class,
+          StringCodec.get(),
+          OmLifecycleConfiguration.class,
+          new OmLifecycleConfigurationCodec());
+
   /**
    * SnapshotRenamedTable that complements the keyTable (or fileTable)
    * and dirTable entries of the immediately previous snapshot in the
@@ -282,7 +292,8 @@ public class OMDBDefinition extends DBDefinition.WithMap {
           TENANT_STATE_TABLE,
           TRANSACTION_INFO_TABLE,
           USER_TABLE,
-          VOLUME_TABLE);
+          VOLUME_TABLE,
+          LIFECYCLE_CONFIGURATION_TABLE);
 
   public OMDBDefinition() {
     super(COLUMN_FAMILIES);

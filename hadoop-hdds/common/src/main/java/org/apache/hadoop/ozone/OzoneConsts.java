@@ -201,6 +201,7 @@ public final class OzoneConsts {
   public static final String OM_S3_SECRET = "S3Secret:";
   public static final String OM_PREFIX = "Prefix:";
   public static final String OM_TENANT = "Tenant:";
+  public static final String OM_LIFECYCLE_CONFIGURATION = "LCC:";
 
   /**
    *   Max chunk size limit.

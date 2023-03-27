@@ -17,6 +17,8 @@
  */
 package org.apache.hadoop.ozone.om.helpers;
 
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleFilter;
+
 /**
  * A class that encapsulates lifecycle rule filter.
  * At the moment only prefix is supported in filter.
@@ -34,6 +36,18 @@ public class OmLCFilter {
 
   public void setPrefix(String prefix) {
     this.prefix = prefix;
+  }
+
+  public LifecycleFilter getProtobuf() {
+    return LifecycleFilter.newBuilder()
+        .setPrefix(prefix)
+        .build();
+  }
+
+  public static OmLCFilter getFromProtobuf(LifecycleFilter lifecycleFilter) {
+    return new Builder()
+        .setPrefix(lifecycleFilter.getPrefix())
+        .build();
   }
 
   @Override

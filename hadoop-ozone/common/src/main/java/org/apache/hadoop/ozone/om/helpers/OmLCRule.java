@@ -19,6 +19,7 @@ package org.apache.hadoop.ozone.om.helpers;
 
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleRule;
 
 /**
  * A class that encapsulates lifecycle rule.
@@ -105,6 +106,47 @@ public class OmLCRule {
     }
 
     return true;
+  }
+
+  public LifecycleRule getProtobuf() {
+    LifecycleRule.Builder builder = LifecycleRule.newBuilder()
+        .setId(id)
+        .setPrefix(prefix)
+        .setEnabled(enabled);
+
+    if (expiration != null) {
+      builder.setExpiration(expiration.getProtobuf());
+    }
+
+    if (filter != null) {
+      builder.setFilter(filter.getProtobuf());
+    }
+
+    return builder.build();
+  }
+
+  public static OmLCRule getFromProtobuf(LifecycleRule lifecycleRule) {
+    Builder builder = new Builder()
+        .setEnabled(lifecycleRule.getEnabled());
+
+    if (lifecycleRule.hasId()) {
+      builder.setId(lifecycleRule.getId());
+    }
+
+    if (lifecycleRule.hasPrefix()) {
+      builder.setPrefix(lifecycleRule.getPrefix());
+    }
+
+    if (lifecycleRule.hasExpiration()) {
+      builder.setExpiration(
+          OmLCExpiration.getFromProtobuf(lifecycleRule.getExpiration()));
+    }
+
+    if (lifecycleRule.hasFilter()) {
+      builder.setFilter(OmLCFilter.getFromProtobuf(lifecycleRule.getFilter()));
+    }
+
+    return builder.build();
   }
 
   @Override

@@ -17,6 +17,7 @@
  */
 package org.apache.hadoop.ozone.om.helpers;
 
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleExpiration;
 
 /**
  * A class that encapsulates lifecycle rule expiration.
@@ -51,6 +52,22 @@ public class OmLCExpiration {
     boolean hasDate = date != null && !date.isEmpty();
     // Either days or date should be used but not both
     return hasDays ^ hasDate;
+  }
+
+  public LifecycleExpiration getProtobuf() {
+    return LifecycleExpiration.newBuilder()
+        .setDate(date)
+        .setDays(days)
+        .build();
+  }
+
+  public static OmLCExpiration getFromProtobuf(
+      LifecycleExpiration lifecycleExpiration) {
+
+    return new Builder()
+        .setDate(lifecycleExpiration.getDate())
+        .setDays(lifecycleExpiration.getDays())
+        .build();
   }
 
   @Override

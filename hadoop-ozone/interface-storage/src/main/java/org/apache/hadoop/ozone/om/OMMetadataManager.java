@@ -36,6 +36,7 @@ import org.apache.hadoop.ozone.om.helpers.OmDBAccessIdInfo;
 import org.apache.hadoop.ozone.om.helpers.OmDBUserPrincipalInfo;
 import org.apache.hadoop.ozone.om.helpers.OmDirectoryInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
+import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmPrefixInfo;
 import org.apache.hadoop.ozone.om.helpers.OmDBTenantState;
@@ -278,6 +279,21 @@ public interface OMMetadataManager extends DBStoreHAManager {
       String startKey, int maxKeys) throws IOException;
 
   /**
+   * Returns a list of lifecycle configurations represented by
+   * {@link OmLifecycleConfiguration} owned by a given user; if user is null,
+   * returns all lifecycle configurations.
+   *
+   * @param userName lifecycle configurations owner
+   * @param startKey indicating where to start the lifecycle configurations
+   *                 listing from, this key is excluded from the result.
+   * @param maxKeys  The maximum number of lifecycle configurations to return.
+   * @return a list of lifecycle configurations.
+   * @throws IOException
+   */
+  List<OmLifecycleConfiguration> listLifecycleConfigurations(String userName,
+      String startKey, int maxKeys) throws IOException;
+
+   /**
    * Returns the names of up to {@code count} open keys whose age is
    * greater than or equal to {@code expireThreshold}.
    *
@@ -411,6 +427,9 @@ public interface OMMetadataManager extends DBStoreHAManager {
   Table<String, String> getSnapshotRenamedTable();
 
   Table<String, CompactionLogEntry> getCompactionLogTable();
+
+  Table<String, OmLifecycleConfiguration> getLifecycleConfigurationsTable();
+
   /**
    * Gets the OM Meta table.
    * @return meta table reference.

@@ -18,6 +18,8 @@
 package org.apache.hadoop.ozone.om.helpers;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleRule;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleConfiguration;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +33,7 @@ public class OmLifecycleConfiguration {
   private String volume;
   private String bucket;
   private String owner;
+  private long creationTime;
   private List<OmLCRule> rules;
 
   OmLifecycleConfiguration(String volume, String bucket, String owner,
@@ -39,6 +42,12 @@ public class OmLifecycleConfiguration {
     this.bucket = bucket;
     this.owner = owner;
     this.rules = rules;
+  }
+
+  OmLifecycleConfiguration(String volume, String bucket, String owner,
+      long creationTime, List<OmLCRule> rules) {
+    this(volume, bucket, owner, rules);
+    this.creationTime = creationTime;
   }
 
   public List<OmLCRule> getRules() {
@@ -71,6 +80,14 @@ public class OmLifecycleConfiguration {
 
   public void setVolume(String volume) {
     this.volume = volume;
+  }
+
+  public long getCreationTime() {
+    return creationTime;
+  }
+
+  public void setCreationTime(long creationTime) {
+    this.creationTime = creationTime;
   }
 
   public boolean isValid() {
@@ -109,6 +126,15 @@ public class OmLifecycleConfiguration {
         .size();
   }
 
+  public Builder toBuilder() {
+    return new Builder()
+        .setVolume(volume)
+        .setBucket(this.bucket)
+        .setOwner(this.owner)
+        .setCreationTime(this.creationTime)
+        .setRules(this.rules);
+  }
+
   @Override
   public String toString() {
     return "OmLifecycleConfiguration{" +
@@ -118,6 +144,58 @@ public class OmLifecycleConfiguration {
         '}';
   }
 
+  public OmLifecycleConfiguration copyObject() {
+    return new Builder()
+        .setVolume(volume)
+        .setBucket(bucket)
+        .setOwner(owner)
+        .setRules(rules)
+        .setCreationTime(creationTime)
+        .build();
+  }
+
+  public LifecycleConfiguration getProtobuf() {
+    List<LifecycleRule> rulesProtoBuf = rules.stream()
+        .map(OmLCRule::getProtobuf)
+        .collect(Collectors.toList());
+
+    LifecycleConfiguration.Builder b = LifecycleConfiguration.newBuilder()
+        .setVolume(volume)
+        .setBucket(bucket)
+        .setOwner(owner)
+        .setCreationTime(creationTime)
+        .addAllRules(rulesProtoBuf);
+
+    return b.build();
+  }
+
+  /**
+   * Returns formatted key to be used as prevKey when listing lifecycle
+   * configurations.
+   * @return volume/bucket
+   */
+  public String getFormattedKey() {
+    return volume + "/" + bucket;
+  }
+
+  public static OmLifecycleConfiguration getFromProtobuf(
+      LifecycleConfiguration lifecycleConfiguration) {
+    List<OmLCRule> rulesList = lifecycleConfiguration
+        .getRulesList()
+        .stream()
+        .map(OmLCRule::getFromProtobuf)
+        .collect(Collectors.toList());
+
+    Builder builder = new Builder()
+        .setVolume(lifecycleConfiguration.getVolume())
+        .setBucket(lifecycleConfiguration.getBucket())
+        .setOwner(lifecycleConfiguration.getOwner())
+        .setCreationTime(lifecycleConfiguration.getCreationTime())
+        .setRules(rulesList);
+
+    return builder.build();
+  }
+
   /**
    * Builder of OmLifecycleConfiguration.
    */
@@ -125,6 +203,7 @@ public class OmLifecycleConfiguration {
     private String volume;
     private String bucket;
     private String owner;
+    private long creationTime;
     private List<OmLCRule> rules;
 
     public Builder() {
@@ -149,6 +228,11 @@ public class OmLifecycleConfiguration {
       return this;
     }
 
+    public Builder setCreationTime(long ctime) {
+      this.creationTime = ctime;
+      return this;
+    }
+
     public Builder addRule(OmLCRule rule) {
       this.rules.add(rule);
       return this;
@@ -160,7 +244,8 @@ public class OmLifecycleConfiguration {
     }
 
     public OmLifecycleConfiguration build() {
-      return new OmLifecycleConfiguration(volume, bucket, owner, rules);
+      return new OmLifecycleConfiguration(volume, bucket, owner, creationTime,
+          rules);
     }
   }
 }
