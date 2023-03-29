@@ -146,6 +146,11 @@ enum Type {
   SetSnapshotProperty = 128;
   ListStatusLight = 129;
   GetSnapshotInfo = 130;
+
+  CreateLifecycleConfiguration = 131;
+  InfoLifecycleConfiguration   = 132;
+  DeleteLifecycleConfiguration = 133;
+  ListLifecycleConfigurations  = 134;
 }
 
 enum SafeMode {
@@ -281,6 +286,11 @@ message OMRequest {
   optional MultipartUploadsExpiredAbortRequest multipartUploadsExpiredAbortRequest = 126;
   optional SetSnapshotPropertyRequest       SetSnapshotPropertyRequest     = 127;
   optional SnapshotInfoRequest              SnapshotInfoRequest            = 128;
+
+  optional CreateLifecycleConfigurationRequest createLifecycleConfigurationRequest = 129;
+  optional InfoLifecycleConfigurationRequest   infoLifecycleConfigurationRequest   = 130;
+  optional DeleteLifecycleConfigurationRequest deleteLifecycleConfigurationRequest = 131;
+  optional ListLifecycleConfigurationsRequest  listLifecycleConfigurationsRequest  = 132;
 }
 
 message OMResponse {
@@ -403,6 +413,11 @@ message OMResponse {
   optional ListStatusLightResponse           listStatusLightResponse       = 129;
   optional SnapshotInfoResponse              SnapshotInfoResponse          = 130;
   optional OMLockDetailsProto                omLockDetails                 = 131;
+
+  optional CreateLifecycleConfigurationResponse createLifecycleConfigurationResponse = 132;
+  optional InfoLifecycleConfigurationResponse   infoLifecycleConfigurationResponse   = 133;
+  optional DeleteLifecycleConfigurationResponse deleteLifecycleConfigurationResponse = 134;
+  optional ListLifecycleConfigurationsResponse  listLifecycleConfigurationsResponse  = 135;
 }
 
 enum Status {
@@ -2149,6 +2164,42 @@ message LifecycleConfiguration {
   required string owner = 3;
   optional uint64 creationTime = 4;
   repeated LifecycleRule rules = 5;
+}
+
+message CreateLifecycleConfigurationRequest {
+  required LifecycleConfiguration lifecycleConfiguration = 1;
+}
+
+message CreateLifecycleConfigurationResponse {
+
+}
+
+message InfoLifecycleConfigurationRequest {
+  required string volumeName = 1;
+  required string bucketName = 2;
+}
+
+message InfoLifecycleConfigurationResponse {
+  required LifecycleConfiguration lifecycleConfiguration = 1;
+}
+
+message DeleteLifecycleConfigurationRequest {
+  required string volumeName = 1;
+  required string bucketName = 2;
+}
+
+message DeleteLifecycleConfigurationResponse {
+
+}
+
+message ListLifecycleConfigurationsRequest {
+  optional string userName = 1;
+  optional string prevKey = 2;
+  optional uint32 maxKeys = 3;
+}
+
+message ListLifecycleConfigurationsResponse {
+  repeated LifecycleConfiguration lifecycleConfiguration = 1;
 }
 
 /**

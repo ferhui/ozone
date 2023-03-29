@@ -34,6 +34,8 @@ import org.apache.hadoop.ozone.client.io.OzoneOutputStream;
 import org.apache.hadoop.ozone.client.protocol.ClientProtocol;
 import org.apache.hadoop.ozone.om.helpers.DeleteTenantState;
 import org.apache.hadoop.ozone.om.helpers.ErrorInfo;
+import org.apache.hadoop.ozone.om.helpers.OmBucketArgs;
+import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.helpers.OmKeyLocationInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadCompleteInfo;
@@ -631,6 +633,12 @@ public class ClientProtocolStub implements ClientProtocol {
   }
 
   @Override
+  public List<OzoneLifecycleConfiguration> listLifeCycleConfigurationsByUser(
+      String userName, String prevKey, int maxKeys) throws IOException {
+    return null;
+  }
+
+  @Override
   public OzoneDataStreamOutput createStreamKey(
       String volumeName, String bucketName, String keyName, long size,
       ReplicationConfig replicationConfig, Map<String, String> metadata)
@@ -650,6 +658,12 @@ public class ClientProtocolStub implements ClientProtocol {
       String volumeName, String bucketName, String keyName, long size,
       ReplicationConfig replicationConf, boolean overWrite, boolean recursive)
       throws IOException {
+    return null;
+  }
+
+  @Override
+  public OzoneLifecycleConfiguration getLifecycleConfiguration(
+      String volumeName, String bucketName) throws IOException {
     return null;
   }
 
@@ -718,4 +732,14 @@ public class ClientProtocolStub implements ClientProtocol {
       throws IOException {
   }
 
+  public void createLifecycleConfiguration(
+      OmLifecycleConfiguration lifecycleConfiguration) throws IOException {
+
+  }
+
+  @Override
+  public void deleteLifecycleConfiguration(String volumeName, String bucketName)
+      throws IOException {
+
+  }
 }

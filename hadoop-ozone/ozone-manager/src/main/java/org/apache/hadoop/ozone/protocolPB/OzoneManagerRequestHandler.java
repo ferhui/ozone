@@ -52,6 +52,7 @@ import org.apache.hadoop.ozone.om.helpers.KeyInfoWithVolumeContext;
 import org.apache.hadoop.ozone.om.helpers.OmBucketInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyArgs;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
+import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadList;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadListParts;
 import org.apache.hadoop.ozone.om.helpers.OmPartInfo;
@@ -96,6 +97,8 @@ import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.PrintCo
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.RefetchSecretKeyResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoBucketRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoBucketResponse;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoLifecycleConfigurationRequest;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoLifecycleConfigurationResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoVolumeRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoVolumeResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.KeyArgs;
@@ -107,6 +110,8 @@ import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListKey
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListKeysLightResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListTenantRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListTenantResponse;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListLifecycleConfigurationsRequest;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListLifecycleConfigurationsResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListTrashRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListTrashResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.ListVolumeRequest;
@@ -372,6 +377,20 @@ public class OzoneManagerRequestHandler implements RequestHandler {
         OzoneManagerProtocolProtos.SnapshotInfoResponse snapshotInfoResponse =
             getSnapshotInfo(request.getSnapshotInfoRequest());
         responseBuilder.setSnapshotInfoResponse(snapshotInfoResponse);
+        break;
+      case InfoLifecycleConfiguration:
+        InfoLifecycleConfigurationResponse infoLifecycleConfigurationResponse =
+            infoLifecycleConfiguration(
+                request.getInfoLifecycleConfigurationRequest());
+        responseBuilder.setInfoLifecycleConfigurationResponse(
+            infoLifecycleConfigurationResponse);
+        break;
+      case ListLifecycleConfigurations:
+        ListLifecycleConfigurationsResponse lifecycleConfigurationsResponse =
+            listLifecycleConfigurations(
+                request.getListLifecycleConfigurationsRequest());
+        responseBuilder.setListLifecycleConfigurationsResponse(
+            lifecycleConfigurationsResponse);
         break;
       default:
         responseBuilder.setSuccess(false);
@@ -1439,6 +1458,38 @@ public class OzoneManagerRequestHandler implements RequestHandler {
     return PrintCompactionLogDagResponse.newBuilder()
         .setMessage(message)
         .build();
+  }
+
+  private InfoLifecycleConfigurationResponse infoLifecycleConfiguration(
+      InfoLifecycleConfigurationRequest request) throws IOException {
+
+    InfoLifecycleConfigurationResponse.Builder resp =
+        InfoLifecycleConfigurationResponse.newBuilder();
+
+    String volume = request.getVolumeName();
+    String bucket = request.getBucketName();
+
+    OmLifecycleConfiguration omLifecycleConfiguration =
+        impl.getLifecycleConfiguration(volume, bucket);
+
+    resp.setLifecycleConfiguration(omLifecycleConfiguration.getProtobuf());
+
+    return resp.build();
+  }
+
+  private ListLifecycleConfigurationsResponse listLifecycleConfigurations(
+      ListLifecycleConfigurationsRequest request) throws IOException {
+
+    ListLifecycleConfigurationsResponse.Builder resp =
+        ListLifecycleConfigurationsResponse.newBuilder();
+
+    List<OmLifecycleConfiguration> result =
+        impl.listLifeCycleConfigurationsByUser(request.getUserName(),
+            request.getPrevKey(), request.getMaxKeys());
+
+    result.forEach(item -> resp.addLifecycleConfiguration(item.getProtobuf()));
+
+    return resp.build();
   }
 
   public OzoneManager getOzoneManager() {

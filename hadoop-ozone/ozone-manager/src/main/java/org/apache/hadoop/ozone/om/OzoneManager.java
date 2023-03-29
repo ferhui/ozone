@@ -157,12 +157,7 @@ import org.apache.hadoop.ozone.om.helpers.BasicOmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.ListKeysResult;
 import org.apache.hadoop.ozone.om.helpers.ListKeysLightResult;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
-import org.apache.hadoop.ozone.om.helpers.OmKeyLocationInfo;
 import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
-import org.apache.hadoop.ozone.om.helpers.OmMultipartCommitUploadPartInfo;
-import org.apache.hadoop.ozone.om.helpers.OmMultipartInfo;
-import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadCompleteInfo;
-import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadCompleteList;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadList;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadListParts;
 import org.apache.hadoop.ozone.om.helpers.OmVolumeArgs;
@@ -382,6 +377,7 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
   private KeyManager keyManager;
   private PrefixManagerImpl prefixManager;
   private final UpgradeFinalizer<OzoneManager> upgradeFinalizer;
+  private LifecycleConfigurationManager lifecycleConfigurationManager;
 
   /**
    * OM super user / admin list.
@@ -880,6 +876,9 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
 
     // Snapshot metrics
     updateActiveSnapshotMetrics();
+
+    lifecycleConfigurationManager = new LifecycleConfigurationManagerImpl(
+        metadataManager);
 
     if (withNewSnapshot) {
       Integer layoutVersionInDB = getLayoutVersionInDB();
@@ -2983,10 +2982,101 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     }
   }
 
+  /**
+   * Returns a list of lifecycle configurations for a specific user,
+   * Or return all if the calling user is an admin and no userName passed.
+   *
+   * @param userName will be used to filter rules that belongs to the user
+   * @param prevKey last key from previous call
+   * @param maxKeys max count of entries in returned list
+   * @return a list of lifecycle configurations of a user
+   * @throws IOException
+   */
   @Override
   public List<OmLifecycleConfiguration> listLifeCycleConfigurationsByUser(
       String userName, String prevKey, int maxKeys) throws IOException {
-    return new ArrayList<>();
+    UserGroupInformation remoteUserUgi =
+        ProtobufRpcEngine.Server.getRemoteUser();
+    if (isAclEnabled) {
+      if (remoteUserUgi == null) {
+        LOG.error("Rpc user UGI is null. Authorization failed.");
+        throw new OMException("Rpc user UGI is null. Authorization failed.",
+            ResultCodes.PERMISSION_DENIED);
+      }
+    }
+
+    boolean auditSuccess = true;
+    Map<String, String> auditMap = new LinkedHashMap<>();
+    auditMap.put(OzoneConsts.PREV_KEY, prevKey);
+    auditMap.put(OzoneConsts.MAX_KEYS, String.valueOf(maxKeys));
+    auditMap.put(OzoneConsts.USERNAME, userName);
+
+    try {
+      if (isAclEnabled) {
+        // List all lifecycle configurations first
+        List<OmLifecycleConfiguration> listLifecycleConfigurations =
+            lifecycleConfigurationManager.listLifecycleConfigurations("",
+                prevKey, maxKeys);
+        List<OmLifecycleConfiguration> result = new ArrayList<>();
+        // Filter all lifecycle configurations by READ ACL of the bucket.
+        for (OmLifecycleConfiguration lcc : listLifecycleConfigurations) {
+          if (hasAcls(userName, ResourceType.BUCKET, StoreType.OZONE,
+              ACLType.READ, lcc.getVolume(), lcc.getBucket(), null)) {
+            result.add(lcc);
+          }
+        }
+        return result;
+      } else {
+        return lifecycleConfigurationManager.listLifecycleConfigurations(
+            userName, prevKey, maxKeys);
+      }
+    } catch (Exception ex) {
+      auditSuccess = false;
+      AUDIT.logReadFailure(buildAuditMessageForFailure(
+          OMAction.LIST_LIFECYCLE_CONFIGURATION, auditMap, ex));
+      throw ex;
+    } finally {
+      if (auditSuccess) {
+        AUDIT.logReadSuccess(buildAuditMessageForSuccess(
+            OMAction.LIST_LIFECYCLE_CONFIGURATION, auditMap));
+      }
+    }
+  }
+
+  /**
+   * Gets the lifecycle configuration information.
+   * @param volumeName - Volume name.
+   * @param bucketName - Bucket name.
+   * @return OmLifecycleConfiguration or exception is thrown.
+   * @throws IOException
+   */
+  @Override
+  public OmLifecycleConfiguration getLifecycleConfiguration(String volumeName,
+      String bucketName) throws IOException {
+    if (isAclEnabled) {
+      omMetadataReader.checkAcls(ResourceType.BUCKET,
+          StoreType.OZONE, ACLType.LIST,
+          volumeName, bucketName, null);
+    }
+
+    boolean auditSuccess = true;
+    Map<String, String> auditMap = buildAuditMap(volumeName);
+    auditMap.put(OzoneConsts.BUCKET, bucketName);
+
+    try {
+      return lifecycleConfigurationManager.getLifecycleConfiguration(volumeName,
+          bucketName);
+    } catch (Exception ex) {
+      auditSuccess = false;
+      AUDIT.logReadFailure(buildAuditMessageForFailure(
+          OMAction.READ_LIFECYCLE_CONFIGURATION, auditMap, ex));
+      throw ex;
+    } finally {
+      if (auditSuccess) {
+        AUDIT.logReadSuccess(buildAuditMessageForSuccess(
+            OMAction.READ_LIFECYCLE_CONFIGURATION, auditMap));
+      }
+    }
   }
 
   @Override

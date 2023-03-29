@@ -71,6 +71,7 @@ import org.apache.hadoop.ozone.client.OzoneBucket;
 import org.apache.hadoop.ozone.client.OzoneKey;
 import org.apache.hadoop.ozone.client.OzoneKeyDetails;
 import org.apache.hadoop.ozone.client.OzoneKeyLocation;
+import org.apache.hadoop.ozone.client.OzoneLifecycleConfiguration;
 import org.apache.hadoop.ozone.client.OzoneMultipartUpload;
 import org.apache.hadoop.ozone.client.OzoneMultipartUploadList;
 import org.apache.hadoop.ozone.client.OzoneMultipartUploadPartListParts;
@@ -107,6 +108,7 @@ import org.apache.hadoop.ozone.om.helpers.OmKeyArgs;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyLocationInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyLocationInfoGroup;
+import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadCompleteInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadCompleteList;
@@ -2530,8 +2532,58 @@ public class RpcClient implements ClientProtocol {
   private static ExecutorService createThreadPoolExecutor(
        int corePoolSize, int maximumPoolSize, String threadNameFormat) {
     return new ThreadPoolExecutor(corePoolSize, maximumPoolSize,
-            60, TimeUnit.SECONDS, new SynchronousQueue<>(),
-               new ThreadFactoryBuilder().setNameFormat(threadNameFormat).setDaemon(true).build(),
-               new ThreadPoolExecutor.CallerRunsPolicy());
+        60, TimeUnit.SECONDS, new SynchronousQueue<>(),
+        new ThreadFactoryBuilder().setNameFormat(threadNameFormat).setDaemon(true).build(),
+        new ThreadPoolExecutor.CallerRunsPolicy());
+  }
+
+  @Override
+  public List<OzoneLifecycleConfiguration> listLifeCycleConfigurationsByUser(
+      String userName, String prevKey, int maxKeys) throws IOException {
+    List<OmLifecycleConfiguration> lifecycleConfigurations =
+        ozoneManagerClient.listLifeCycleConfigurationsByUser(userName, prevKey,
+        maxKeys);
+
+    return lifecycleConfigurations.stream()
+        .map(OzoneLifecycleConfiguration::fromOmLifecycleConfiguration)
+        .collect(Collectors.toList());
+  }
+
+  @Override
+  public OzoneLifecycleConfiguration getLifecycleConfiguration(
+      String volumeName, String bucketName) throws IOException {
+    verifyVolumeName(volumeName);
+    verifyBucketName(bucketName);
+
+    OmLifecycleConfiguration lifecycleConfiguration =
+        ozoneManagerClient.getLifecycleConfiguration(volumeName, bucketName);
+
+    return OzoneLifecycleConfiguration.fromOmLifecycleConfiguration(
+        lifecycleConfiguration);
+  }
+
+  @Override
+  public void createLifecycleConfiguration(
+      OmLifecycleConfiguration lifecycleConfiguration) throws IOException {
+
+    Preconditions.checkNotNull(lifecycleConfiguration);
+    verifyVolumeName(lifecycleConfiguration.getVolume());
+    verifyBucketName(lifecycleConfiguration.getBucket());
+
+    String ownerName = ugi.getShortUserName();
+    lifecycleConfiguration.setOwner(ownerName);
+
+    LOG.info("Creating lifecycle: {}/{} with {} as owner",
+        lifecycleConfiguration.getVolume(), lifecycleConfiguration.getBucket(),
+        lifecycleConfiguration.getOwner());
+    ozoneManagerClient.createLifecycleConfiguration(lifecycleConfiguration);
+  }
+
+  @Override
+  public void deleteLifecycleConfiguration(String volumeName,
+      String bucketName) throws IOException {
+    verifyVolumeName(volumeName);
+    verifyBucketName(bucketName);
+    ozoneManagerClient.deleteLifecycleConfiguration(volumeName, bucketName);
   }
 }

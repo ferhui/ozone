@@ -273,6 +273,8 @@ public final class OmUtils {
     case SetSafeMode:
     case PrintCompactionLogDag:
     case GetSnapshotInfo:
+    case ListLifecycleConfigurations:
+    case InfoLifecycleConfiguration:
       return true;
     case CreateVolume:
     case SetVolumeProperty:
@@ -326,6 +328,8 @@ public final class OmUtils {
     case AbortExpiredMultiPartUploads:
     case SetSnapshotProperty:
     case UnknownCommand:
+    case CreateLifecycleConfiguration:
+    case DeleteLifecycleConfiguration:
       return false;
     case EchoRPC:
       return omRequest.getEchoRPCRequest().getReadOnly();

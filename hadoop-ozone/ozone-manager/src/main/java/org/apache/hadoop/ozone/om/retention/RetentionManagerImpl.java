@@ -23,7 +23,6 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.hdds.conf.OzoneConfiguration;
 import org.apache.hadoop.ozone.OFSPath;
 import org.apache.hadoop.ozone.om.OzoneManager;
-import org.apache.hadoop.ozone.om.helpers.OmBucketInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmLCRule;
 import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
@@ -82,38 +81,15 @@ public class RetentionManagerImpl implements RetentionManager {
     iteratorMaxEntries = OZONE_RETENTION_MANAGER_ITERATOR_MAX_ENTRIES_DEFAULT;
   }
 
-  private LifeCycleConfigurationIterator fetchLifeCycleConfigurations()
-      throws IOException {
-    // empty userName indications all lifecycle configurations.
-    return new LifeCycleConfigurationIterator("", null);
-  }
-
   /**
    * Process a lifecycle configuration, usually it is a 1-1 match with bucket,
-   * I should not proceed if the bucket doesn't exist or the owner doesn't match
-   * The owner of the lifecycle.
+   * I should not proceed if the bucket doesn't exist.
    *
    * @param lcc the lifecycle configuration
    */
   private void processLifeCycleConfiguration(OmLifecycleConfiguration lcc) {
     String volume = lcc.getVolume();
     String bucket = lcc.getBucket();
-    String expectedBucketOwner = lcc.getOwner();
-
-    LOG.info("Started processing lifecycle configuration volume: " + volume +
-        " bucket: " + bucket);
-    try {
-      OmBucketInfo bucketInfo = getBucket(volume, bucket);
-      if (!expectedBucketOwner.equals(bucketInfo.getOwner())) {
-        LOG.debug("Skipping bucket: " + bucket + " in volume: " + volume +
-            " the bucket owner doesn't match expected owner");
-        return;
-      }
-    } catch (IOException e) {
-      LOG.warn("Unable to fetch info of bucket: " + bucket + " in volume: " +
-          volume, e);
-      return;
-    }
 
     for (OmLCRule rule : lcc.getRules()) {
       if (!rule.isEnabled()) {
@@ -124,11 +100,6 @@ public class RetentionManagerImpl implements RetentionManager {
     }
     LOG.info("Finished processing lifecycle configuration volume: " + volume +
         " bucket: " + bucket);
-  }
-
-  private OmBucketInfo getBucket(String volumeName, String bucketName)
-      throws IOException {
-    return om.getBucketInfo(volumeName, bucketName);
   }
 
   /**

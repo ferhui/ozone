@@ -1142,10 +1142,46 @@ public interface OzoneManagerProtocol
    * Returns a list of lifecycle configurations for a specific user,
    * Or return all if the calling user is an admin and no userName passed.
    *
-   * @param userName will be used to filter rules that belongs to the user.
-   * @return The list of lifecycle configurations belongs to the user.
+   * @param userName will be used to filter rules that belongs to the user
+   * @param prevKey last key from previous call
+   * @param maxKeys max count of entries in returned list
+   * @return a list of lifecycle configurations of a user
    * @throws IOException
    */
   List<OmLifecycleConfiguration> listLifeCycleConfigurationsByUser(
       String userName, String prevKey, int maxKeys) throws IOException;
+
+  /**
+   * Gets the lifecycle configuration information.
+   * @param volumeName - Volume name.
+   * @param bucketName - Bucket name.
+   * @return OmLifecycleConfiguration or exception is thrown.
+   * @throws IOException
+   */
+  OmLifecycleConfiguration getLifecycleConfiguration(String volumeName,
+      String bucketName) throws IOException;
+
+
+  /**
+   * Creates a new lifecycle configuration.
+   * @param lifecycleConfiguration - lifecycle configuration info.
+   * @throws IOException
+   */
+  default void createLifecycleConfiguration(
+      OmLifecycleConfiguration lifecycleConfiguration) throws IOException {
+    throw new UnsupportedOperationException("OzoneManager does not require " +
+        "this to be implemented, as write requests use a new approach.");
+  }
+
+  /**
+   * Deletes existing lifecycle configuration.
+   * @param volumeName - Volume name.
+   * @param bucketName - Bucket name.
+   * @throws IOException
+   */
+  default void deleteLifecycleConfiguration(String volumeName,
+      String bucketName) throws IOException {
+    throw new UnsupportedOperationException("OzoneManager does not require " +
+        "this to be implemented, as write requests use a new approach.");
+  }
 }
