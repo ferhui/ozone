@@ -27,8 +27,8 @@ public class OzoneClientStub extends OzoneClient {
     this(new ObjectStoreStub());
   }
 
-  public OzoneClientStub(ObjectStoreStub objectStoreStub) {
-    super(objectStoreStub, new ClientProtocolStub(objectStoreStub));
+  public OzoneClientStub(ObjectStore objectStore) {
+    super(objectStore, new ClientProtocolStub(objectStore));
   }
 
   @Override

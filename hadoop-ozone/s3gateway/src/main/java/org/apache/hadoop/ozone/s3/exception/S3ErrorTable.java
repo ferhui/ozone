@@ -139,6 +139,20 @@ public final class S3ErrorTable {
       "BucketAlreadyExists", "The requested bucket name is not available" +
       " as it already exists.", HTTP_CONFLICT);
 
+  public static final OS3Exception NO_SUCH_LIFECYCLE_CONFIGURATION =
+      new OS3Exception("NoSuchLifecycleConfiguration",
+      "The specified lifecycle configurations does not exist", HTTP_NOT_FOUND);
+
+  public static final OS3Exception MALFORMED_XML = new OS3Exception(
+      "MalformedXML", "The XML you provided was not well-formed or did not " +
+      "validate against our published schema", HTTP_BAD_REQUEST);
+
+  /**
+   * Create a new instance of Error.
+   * @param e Error Template
+   * @param resource Resource associated with this exception
+   * @return creates a new instance of error based on the template
+   */
   public static OS3Exception newError(OS3Exception e, String resource) {
     return newError(e, resource, null);
   }

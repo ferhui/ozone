@@ -24,6 +24,7 @@ import org.apache.hadoop.ozone.OzoneAcl;
 import org.apache.hadoop.ozone.audit.S3GAction;
 import org.apache.hadoop.ozone.client.OzoneBucket;
 import org.apache.hadoop.ozone.client.OzoneKey;
+import org.apache.hadoop.ozone.client.OzoneLifecycleConfiguration;
 import org.apache.hadoop.ozone.client.OzoneMultipartUploadList;
 import org.apache.hadoop.ozone.client.OzoneVolume;
 import org.apache.hadoop.ozone.om.exceptions.OMException;
@@ -57,6 +58,7 @@ import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
+import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
@@ -114,6 +116,7 @@ public class BucketEndpoint extends EndpointBase {
       @QueryParam("start-after") String startAfter,
       @QueryParam("uploads") String uploads,
       @QueryParam("acl") String aclMarker,
+      @QueryParam("lifecycle") String lifecycleMarker,
       @Context HttpHeaders hh) throws OS3Exception, IOException {
     long startNanos = Time.monotonicNowNanos();
     S3GAction s3GAction = S3GAction.GET_BUCKET;
@@ -125,6 +128,10 @@ public class BucketEndpoint extends EndpointBase {
     OzoneBucket bucket = null;
 
     try {
+      if (lifecycleMarker != null) {
+        return getBucketLifecycleConfiguration(bucketName, hh);
+      }
+
       if (aclMarker != null) {
         s3GAction = S3GAction.GET_ACL;
         S3BucketAcl result = getAcl(bucketName);
@@ -289,12 +296,16 @@ public class BucketEndpoint extends EndpointBase {
   @PUT
   public Response put(@PathParam("bucket") String bucketName,
                       @QueryParam("acl") String aclMarker,
+                      @QueryParam("lifecycle") String lifecycleMarker,
                       @Context HttpHeaders httpHeaders,
                       InputStream body) throws IOException, OS3Exception {
     long startNanos = Time.monotonicNowNanos();
     S3GAction s3GAction = S3GAction.CREATE_BUCKET;
 
     try {
+      if (lifecycleMarker != null) {
+        return putBucketLifecycleConfiguration(bucketName, httpHeaders, body);
+      }
       if (aclMarker != null) {
         s3GAction = S3GAction.PUT_ACL;
         Response response =  putAcl(bucketName, httpHeaders, body);
@@ -396,12 +407,16 @@ public class BucketEndpoint extends EndpointBase {
    * for more details.
    */
   @DELETE
-  public Response delete(@PathParam("bucket") String bucketName)
+  public Response delete(@PathParam("bucket") String bucketName,
+                         @QueryParam("lifecycle") String lifecycleMarker)
       throws IOException, OS3Exception {
     long startNanos = Time.monotonicNowNanos();
     S3GAction s3GAction = S3GAction.DELETE_BUCKET;
 
     try {
+      if (lifecycleMarker != null) {
+        return deleteBucketLifecycleConfiguration(bucketName, null);
+      }
       deleteS3Bucket(bucketName);
     } catch (OMException ex) {
       AUDIT.logWriteFailure(
@@ -730,6 +745,68 @@ public class BucketEndpoint extends EndpointBase {
     }
     keyMetadata.setLastModified(next.getModificationTime());
     response.addKey(keyMetadata);
+  }
+
+  private void verifyBucketOwner(String bucketName, HttpHeaders httpHeaders)
+      throws OS3Exception {
+    if (httpHeaders != null) {
+      String expectedBucketOwner = httpHeaders.getHeaderString(
+          "x-amz-expected-bucket-owner");
+
+      if (expectedBucketOwner != null && !expectedBucketOwner.isEmpty()) {
+        try {
+          OzoneBucket bucket = getBucket(bucketName);
+          if (!bucket.getOwner().equals(expectedBucketOwner)) {
+            LOG.debug("Bucket: " + bucketName + ", ExpectedBucketOwner: " +
+                expectedBucketOwner + ", ActualBucketOwner: " +
+                bucket.getOwner());
+            throw S3ErrorTable.newError(S3ErrorTable.ACCESS_DENIED, bucketName);
+          }
+        } catch (OS3Exception ex) {
+          LOG.error("Error in put lifecycle request for bucket: {}", bucketName,
+              ex);
+          throw ex;
+        } catch (Exception ex) {
+          throw S3ErrorTable.newError(S3ErrorTable.ACCESS_DENIED, bucketName);
+        }
+      }
+    }
+  }
+
+  public Response putBucketLifecycleConfiguration(String bucketName,
+      HttpHeaders httpHeaders, InputStream body)
+      throws IOException, OS3Exception {
+    verifyBucketOwner(bucketName, httpHeaders);
+    LifecycleConfiguration lifecycleConfiguration = null;
+
+    try {
+      lifecycleConfiguration =
+          new PutBucketLifecycleConfigurationUnmarshaller().readFrom(null,
+          null, null, null, null, body);
+    } catch (WebApplicationException ex) {
+      throw S3ErrorTable.newError(S3ErrorTable.MALFORMED_XML, bucketName);
+    }
+
+    createLifecycleConfiguration(lifecycleConfiguration, bucketName);
+    return Response.ok().build();
+  }
+
+  public Response getBucketLifecycleConfiguration(String bucketName,
+      HttpHeaders httpHeaders) throws IOException, OS3Exception {
+    verifyBucketOwner(bucketName, httpHeaders);
+
+    OzoneLifecycleConfiguration ozoneLifecycleConfiguration =
+        getLifecycleConfiguration(bucketName);
+    return Response.ok(LifecycleConfiguration.fromOzoneLifecycleConfiguration(
+        ozoneLifecycleConfiguration), MediaType.APPLICATION_XML_TYPE).build();
+  }
+
+  public Response deleteBucketLifecycleConfiguration(String bucketName,
+      HttpHeaders httpHeaders) throws IOException, OS3Exception {
+    verifyBucketOwner(bucketName, httpHeaders);
+
+    deleteLifecycleConfiguration(bucketName);
+    return Response.noContent().build();
   }
 
   @Override

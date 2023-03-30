@@ -40,7 +40,7 @@ public class TestOmLifeCycleConfiguration {
     assertTrue(exp1.isValid(), "Expected a valid expiration with days only passed");
 
     OmLCExpiration exp2 = new OmLCExpiration.Builder()
-        .setDate("10/10/2025")
+        .setDate("2025-10-10T00:00:00")
         .build();
     assertTrue(exp2.isValid(), "Expected a valid expiration with a date");
   }
@@ -49,7 +49,7 @@ public class TestOmLifeCycleConfiguration {
   public void testCreateInValidOmLCExpiration() {
     OmLCExpiration exp1 = new OmLCExpiration.Builder()
         .setDays(30)
-        .setDate("10/10/2025")
+        .setDate("2025-10-10T00:00:00")
         .build();
     assertFalse(exp1.isValid(), "Expected invalid expiration with days and date passed");
 
@@ -71,6 +71,11 @@ public class TestOmLifeCycleConfiguration {
     OmLCExpiration exp5 = new OmLCExpiration.Builder()
         .build();
     assertFalse(exp5.isValid(), "Expected invalid expiration with 0 days and empty date");
+
+    OmLCExpiration exp6 = new OmLCExpiration.Builder()
+        .setDate("10-10-2025")
+        .build();
+    assertFalse(exp6.isValid(), "Expected invalid expiration malformed date");
   }
 
   @Test

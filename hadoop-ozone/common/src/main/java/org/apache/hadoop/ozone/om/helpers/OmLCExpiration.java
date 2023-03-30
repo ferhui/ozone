@@ -19,6 +19,10 @@ package org.apache.hadoop.ozone.om.helpers;
 
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleExpiration;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+
 /**
  * A class that encapsulates lifecycle rule expiration.
  */
@@ -51,7 +55,20 @@ public class OmLCExpiration {
     boolean hasDays = days > 0;
     boolean hasDate = date != null && !date.isEmpty();
     // Either days or date should be used but not both
-    return hasDays ^ hasDate;
+    if (hasDays == hasDate) {
+      return false;
+    }
+
+    // The date value must conform to the ISO 8601 format.
+    if (hasDate) {
+      try {
+        LocalDate.parse(date, DateTimeFormatter.ISO_DATE_TIME);
+      } catch (DateTimeParseException ex) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   public LifecycleExpiration getProtobuf() {

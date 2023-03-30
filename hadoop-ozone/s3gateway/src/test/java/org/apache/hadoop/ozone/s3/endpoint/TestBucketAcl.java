@@ -87,7 +87,7 @@ public class TestBucketAcl {
     when(parameterMap.containsKey(ACL_MARKER)).thenReturn(true);
     Response response =
         bucketEndpoint.get(BUCKET_NAME, null, null, null, 0, null,
-            null, null, null, ACL_MARKER, headers);
+            null, null, null, ACL_MARKER, null, headers);
     assertEquals(HTTP_OK, response.getStatus());
     System.out.println(response.getEntity());
   }
@@ -98,7 +98,7 @@ public class TestBucketAcl {
         .thenReturn(S3Acl.ACLIdentityType.GROUP.getHeaderType() + "=root");
     when(parameterMap.containsKey(ACL_MARKER)).thenReturn(true);
     OS3Exception e = assertThrows(OS3Exception.class, () ->
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null));
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null));
     assertEquals(e.getHttpCode(), HTTP_NOT_IMPLEMENTED);
   }
 
@@ -108,7 +108,7 @@ public class TestBucketAcl {
     when(headers.getHeaderString(S3Acl.GRANT_READ))
         .thenReturn(S3Acl.ACLIdentityType.USER.getHeaderType() + "=root");
     Response response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null);
     assertEquals(HTTP_OK, response.getStatus());
     S3BucketAcl getResponse = bucketEndpoint.getAcl(BUCKET_NAME);
     assertEquals(1, getResponse.getAclList().getGrantList().size());
@@ -122,7 +122,7 @@ public class TestBucketAcl {
     when(headers.getHeaderString(S3Acl.GRANT_WRITE))
         .thenReturn(S3Acl.ACLIdentityType.USER.getHeaderType() + "=root");
     Response response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null);
     assertEquals(HTTP_OK, response.getStatus());
     S3BucketAcl getResponse = bucketEndpoint.getAcl(BUCKET_NAME);
     assertEquals(1, getResponse.getAclList().getGrantList().size());
@@ -136,7 +136,7 @@ public class TestBucketAcl {
     when(headers.getHeaderString(S3Acl.GRANT_READ_CAP))
         .thenReturn(S3Acl.ACLIdentityType.USER.getHeaderType() + "=root");
     Response response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null);
     assertEquals(HTTP_OK, response.getStatus());
     S3BucketAcl getResponse =
         bucketEndpoint.getAcl(BUCKET_NAME);
@@ -151,7 +151,7 @@ public class TestBucketAcl {
     when(headers.getHeaderString(S3Acl.GRANT_WRITE_CAP))
         .thenReturn(S3Acl.ACLIdentityType.USER.getHeaderType() + "=root");
     Response response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null);
     assertEquals(HTTP_OK, response.getStatus());
     S3BucketAcl getResponse = bucketEndpoint.getAcl(BUCKET_NAME);
     assertEquals(1, getResponse.getAclList().getGrantList().size());
@@ -165,7 +165,7 @@ public class TestBucketAcl {
     when(headers.getHeaderString(S3Acl.GRANT_FULL_CONTROL))
         .thenReturn(S3Acl.ACLIdentityType.USER.getHeaderType() + "=root");
     Response response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null);
     assertEquals(HTTP_OK, response.getStatus());
     S3BucketAcl getResponse = bucketEndpoint.getAcl(BUCKET_NAME);
     assertEquals(1, getResponse.getAclList().getGrantList().size());
@@ -187,7 +187,7 @@ public class TestBucketAcl {
     when(headers.getHeaderString(S3Acl.GRANT_FULL_CONTROL))
         .thenReturn(S3Acl.ACLIdentityType.USER.getHeaderType() + "=root");
     Response response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null);
     assertEquals(HTTP_OK, response.getStatus());
     S3BucketAcl getResponse = bucketEndpoint.getAcl(BUCKET_NAME);
     assertEquals(5, getResponse.getAclList().getGrantList().size());
@@ -200,7 +200,7 @@ public class TestBucketAcl {
         .thenReturn(S3Acl.ACLIdentityType.USER.getHeaderType() + "=root");
     // Put READ
     Response response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null);
     assertEquals(HTTP_OK, response.getStatus());
     S3BucketAcl getResponse = bucketEndpoint.getAcl(BUCKET_NAME);
     assertEquals(1, getResponse.getAclList().getGrantList().size());
@@ -217,7 +217,7 @@ public class TestBucketAcl {
         .thenReturn(S3Acl.ACLIdentityType.USER.getHeaderType() + "=root");
     //Put WRITE
     response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, null);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, null);
     assertEquals(HTTP_OK, response.getStatus());
     getResponse = bucketEndpoint.getAcl(BUCKET_NAME);
     assertEquals(1, getResponse.getAclList().getGrantList().size());
@@ -235,7 +235,7 @@ public class TestBucketAcl {
         .getResourceAsStream("groupAccessControlList.xml");
     when(parameterMap.containsKey(ACL_MARKER)).thenReturn(true);
     assertThrows(OS3Exception.class, () -> bucketEndpoint.put(
-        BUCKET_NAME, ACL_MARKER, headers, inputBody));
+        BUCKET_NAME, ACL_MARKER, null, headers, inputBody));
   }
 
   @Test
@@ -244,7 +244,7 @@ public class TestBucketAcl {
         .getResourceAsStream("userAccessControlList.xml");
     when(parameterMap.containsKey(ACL_MARKER)).thenReturn(true);
     Response response =
-        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, headers, inputBody);
+        bucketEndpoint.put(BUCKET_NAME, ACL_MARKER, null, headers, inputBody);
     assertEquals(HTTP_OK, response.getStatus());
     S3BucketAcl getResponse = bucketEndpoint.getAcl(BUCKET_NAME);
     assertEquals(2, getResponse.getAclList().getGrantList().size());

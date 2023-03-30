@@ -111,8 +111,11 @@ public class OmLCRule {
   public LifecycleRule getProtobuf() {
     LifecycleRule.Builder builder = LifecycleRule.newBuilder()
         .setId(id)
-        .setPrefix(prefix)
         .setEnabled(enabled);
+
+    if (prefix != null) {
+      builder.setPrefix(prefix);
+    }
 
     if (expiration != null) {
       builder.setExpiration(expiration.getProtobuf());
