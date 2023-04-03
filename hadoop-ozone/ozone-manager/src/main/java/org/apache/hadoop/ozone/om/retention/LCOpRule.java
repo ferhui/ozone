@@ -49,13 +49,13 @@ public class LCOpRule {
     // Whatever action is not null it should be added
   }
 
-  public void process(OmKeyInfo key) throws IOException {
+  public boolean process(OmKeyInfo key) throws IOException {
     if (!omLCRule.isEnabled()) {
-      return;
+      return false;
     }
 
     if (!matchingPrefix(key.getKeyName())) {
-      return;
+      return false;
     }
 
     // TODO: this logic needs to be updated in the future,
@@ -64,9 +64,11 @@ public class LCOpRule {
     for (LCOpAction action : actions) {
       if (action.check(key)) {
         action.process(key);
-        break;
+        return true;
       }
     }
+
+    return false;
   }
 
   private boolean matchingPrefix(String keyName) {

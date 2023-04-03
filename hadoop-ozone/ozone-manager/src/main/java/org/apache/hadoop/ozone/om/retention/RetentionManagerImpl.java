@@ -91,50 +91,53 @@ public class RetentionManagerImpl implements RetentionManager {
     String volume = lcc.getVolume();
     String bucket = lcc.getBucket();
 
-    for (OmLCRule rule : lcc.getRules()) {
-      if (!rule.isEnabled()) {
-        LOG.debug("Skipping disabled rule: " + rule.getId());
-        continue;
-      }
-      processLifeCycleRule(volume, bucket, rule);
+    LOG.info("Started processing lifecycle configuration volume: " + volume +
+        " bucket: " + bucket);
+
+    KeyIterator iterator = null;
+    try {
+      iterator = new KeyIterator(volume, bucket, "");
+    } catch (IOException e) {
+      LOG.warn("Cannot list bucket: " + bucket + " in volume: " + volume);
+      return;
     }
+
+    while (iterator.hasNext()) {
+      OmKeyInfo keyInfo = iterator.next();
+
+      for (OmLCRule rule : lcc.getRules()) {
+        if (!rule.isEnabled()) {
+          continue;
+        }
+        if(processLifeCycleRule(keyInfo, rule)) {
+          break;
+        }
+      }
+    }
+
     LOG.info("Finished processing lifecycle configuration volume: " + volume +
         " bucket: " + bucket);
   }
 
   /**
-   * Runs a single rule against given bucket. By walking through the bucket
-   * with an optional prefix and apply the rule for eligible keys matching
-   * some criteria.
+   * Runs a single rule against given keyInfo.
    *
-   * @param bucketName
+   * @param keyInfo
    * @param rule
    */
-  public void processLifeCycleRule(String volumeName, String bucketName,
-       OmLCRule rule) {
+  public boolean processLifeCycleRule(OmKeyInfo keyInfo, OmLCRule rule) {
     LCOpRule lcOpRule = new LCOpRule(this, rule);
-
-    KeyIterator iterator = null;
-    try {
-      iterator = new KeyIterator(volumeName, bucketName,
-          rule.getPrefix());
-    } catch (IOException e) {
-      LOG.warn("Cannot list bucket: " + bucketName + " in volume: " +
-          volumeName + " prefix: " + rule.getPrefix(), e);
-      return;
-    }
 
     // Late building, will not be built in case the keys cannot be fetched.
     lcOpRule.build();
 
-    while (iterator.hasNext()) {
-      OmKeyInfo keyInfo = iterator.next();
-      try {
-        lcOpRule.process(keyInfo);
-      } catch (IOException e) {
-        LOG.warn("Cannot process key: " + keyInfo.getPath(), e);
-      }
+    try {
+      return lcOpRule.process(keyInfo);
+    } catch (IOException e) {
+      LOG.warn("Cannot process key: " + keyInfo.getPath(), e);
     }
+
+    return false;
   }
 
   /**
