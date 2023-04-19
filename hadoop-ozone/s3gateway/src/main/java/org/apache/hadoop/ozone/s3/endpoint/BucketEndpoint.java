@@ -79,6 +79,8 @@ import static org.apache.hadoop.ozone.OzoneAcl.AclScope.ACCESS;
 import static org.apache.hadoop.ozone.OzoneConsts.OZONE_URI_DELIMITER;
 import static org.apache.hadoop.ozone.s3.S3GatewayConfigKeys.OZONE_S3G_LIST_KEYS_SHALLOW_ENABLED;
 import static org.apache.hadoop.ozone.s3.S3GatewayConfigKeys.OZONE_S3G_LIST_KEYS_SHALLOW_ENABLED_DEFAULT;
+import static org.apache.hadoop.ozone.s3.S3GatewayConfigKeys.OZONE_S3G_LIFECYCLE_CONFIGURATION_ENABLED_DEFAULT;
+import static org.apache.hadoop.ozone.s3.S3GatewayConfigKeys.OZONE_S3G_LIFECYCLE_CONFIGURATION_ENABLED_KEY;
 import static org.apache.hadoop.ozone.s3.exception.S3ErrorTable.NOT_IMPLEMENTED;
 import static org.apache.hadoop.ozone.s3.exception.S3ErrorTable.newError;
 import static org.apache.hadoop.ozone.s3.util.S3Consts.ENCODING_TYPE;
@@ -129,6 +131,9 @@ public class BucketEndpoint extends EndpointBase {
 
     try {
       if (lifecycleMarker != null) {
+        if (!isLifecycleConfigurationEnabled()) {
+          throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
+        }
         return getBucketLifecycleConfiguration(bucketName, hh);
       }
 
@@ -304,6 +309,9 @@ public class BucketEndpoint extends EndpointBase {
 
     try {
       if (lifecycleMarker != null) {
+        if (!isLifecycleConfigurationEnabled()) {
+          throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
+        }
         return putBucketLifecycleConfiguration(bucketName, httpHeaders, body);
       }
       if (aclMarker != null) {
@@ -408,14 +416,18 @@ public class BucketEndpoint extends EndpointBase {
    */
   @DELETE
   public Response delete(@PathParam("bucket") String bucketName,
-                         @QueryParam("lifecycle") String lifecycleMarker)
+                         @QueryParam("lifecycle") String lifecycleMarker,
+                         @Context HttpHeaders httpHeaders)
       throws IOException, OS3Exception {
     long startNanos = Time.monotonicNowNanos();
     S3GAction s3GAction = S3GAction.DELETE_BUCKET;
 
     try {
       if (lifecycleMarker != null) {
-        return deleteBucketLifecycleConfiguration(bucketName, null);
+        if (!isLifecycleConfigurationEnabled()) {
+          throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
+        }
+        return deleteBucketLifecycleConfiguration(bucketName, httpHeaders);
       }
       deleteS3Bucket(bucketName);
     } catch (OMException ex) {
@@ -814,5 +826,15 @@ public class BucketEndpoint extends EndpointBase {
     listKeysShallowEnabled = ozoneConfiguration.getBoolean(
         OZONE_S3G_LIST_KEYS_SHALLOW_ENABLED,
         OZONE_S3G_LIST_KEYS_SHALLOW_ENABLED_DEFAULT);
+  }
+
+  boolean isLifecycleConfigurationEnabled() {
+    boolean enabled = OZONE_S3G_LIFECYCLE_CONFIGURATION_ENABLED_DEFAULT;
+    if (ozoneConfiguration != null) {
+      enabled = ozoneConfiguration.getBoolean(
+          OZONE_S3G_LIFECYCLE_CONFIGURATION_ENABLED_KEY,
+          OZONE_S3G_LIFECYCLE_CONFIGURATION_ENABLED_DEFAULT);
+    }
+    return enabled;
   }
 }

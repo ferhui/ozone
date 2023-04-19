@@ -66,7 +66,9 @@ public class TestLifecycleConfigurationPut {
     clientStub = new OzoneClientStub(objectStoreStub);
 
     // Create HeadBucket and setClient to OzoneClientStub
-    bucketEndpoint = new BucketEndpoint();
+    bucketEndpoint = Mockito.spy(BucketEndpoint.class);
+    Mockito.when(bucketEndpoint.isLifecycleConfigurationEnabled()).thenReturn(
+        true);
     bucketEndpoint.setClient(clientStub);
   }
 

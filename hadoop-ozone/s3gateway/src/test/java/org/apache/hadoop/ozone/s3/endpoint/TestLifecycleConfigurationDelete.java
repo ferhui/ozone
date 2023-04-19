@@ -58,7 +58,9 @@ public class TestLifecycleConfigurationDelete {
     clientStub = new OzoneClientStub(objectStoreStub);
 
     // Create HeadBucket and setClient to OzoneClientStub
-    bucketEndpoint = new BucketEndpoint();
+    bucketEndpoint = Mockito.spy(BucketEndpoint.class);
+    Mockito.when(bucketEndpoint.isLifecycleConfigurationEnabled()).thenReturn(
+        true);
     bucketEndpoint.setClient(clientStub);
   }
 
@@ -66,7 +68,7 @@ public class TestLifecycleConfigurationDelete {
   public void testDeleteNonExistentLifecycleConfiguration()
       throws Exception {
     try {
-      bucketEndpoint.delete("bucket1", "");
+      bucketEndpoint.delete("bucket1", "", null);
       fail();
     } catch (OS3Exception ex) {
       assertEquals(HTTP_NOT_FOUND, ex.getHttpCode());
@@ -79,7 +81,7 @@ public class TestLifecycleConfigurationDelete {
   public void testCreateInvalidLifecycleConfiguration() throws Exception {
     String bucketName = "bucket1";
     bucketEndpoint.put(bucketName, null, "", null, getBody());
-    Response r = bucketEndpoint.delete(bucketName, "");
+    Response r = bucketEndpoint.delete(bucketName, "", null);
 
     assertEquals(HTTP_NO_CONTENT, r.getStatus());
 

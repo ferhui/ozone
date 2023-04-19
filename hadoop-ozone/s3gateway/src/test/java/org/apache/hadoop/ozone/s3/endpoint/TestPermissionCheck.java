@@ -133,7 +133,7 @@ public class TestPermissionCheck {
     bucketEndpoint.setClient(client);
 
     OS3Exception e = assertThrows(OS3Exception.class, () ->
-        bucketEndpoint.delete("bucketName", null));
+        bucketEndpoint.delete("bucketName", null, null));
     assertEquals(HTTP_FORBIDDEN, e.getHttpCode());
   }
   @Test
