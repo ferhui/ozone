@@ -258,6 +258,8 @@ import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_FLEXIBLE_FQDN_RESOLU
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_FLEXIBLE_FQDN_RESOLUTION_ENABLED_DEFAULT;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_KEY_PREALLOCATION_BLOCKS_MAX;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_KEY_PREALLOCATION_BLOCKS_MAX_DEFAULT;
+import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_LIFECYCLE_CONFIGURATION_ENABLED_DEFAULT;
+import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_LIFECYCLE_CONFIGURATION_ENABLED_KEY;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_CLASS;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_DEFAULT;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY;
@@ -2995,6 +2997,9 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
   @Override
   public List<OmLifecycleConfiguration> listLifeCycleConfigurationsByUser(
       String userName, String prevKey, int maxKeys) throws IOException {
+    if (!isLifecycleConfigurationEnabled()) {
+      throw new OMException("Unsupported operation", INVALID_REQUEST);
+    }
     UserGroupInformation remoteUserUgi =
         ProtobufRpcEngine.Server.getRemoteUser();
     if (isAclEnabled) {
@@ -3053,6 +3058,9 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
   @Override
   public OmLifecycleConfiguration getLifecycleConfiguration(String volumeName,
       String bucketName) throws IOException {
+    if (!isLifecycleConfigurationEnabled()) {
+      throw new OMException("Unsupported operation", INVALID_REQUEST);
+    }
     if (isAclEnabled) {
       omMetadataReader.checkAcls(ResourceType.BUCKET,
           StoreType.OZONE, ACLType.LIST,
@@ -4657,6 +4665,16 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
 
   public OzoneManagerPrepareState getPrepareState() {
     return prepareState;
+  }
+
+  public boolean isLifecycleConfigurationEnabled() {
+    boolean enabled = OZONE_LIFECYCLE_CONFIGURATION_ENABLED_DEFAULT;
+    if (configuration != null) {
+      enabled = configuration.getBoolean(
+          OZONE_LIFECYCLE_CONFIGURATION_ENABLED_KEY,
+          OZONE_LIFECYCLE_CONFIGURATION_ENABLED_DEFAULT);
+    }
+    return enabled;
   }
 
   /**

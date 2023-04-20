@@ -696,6 +696,12 @@ public final class OzoneConfigKeys {
   public static final int OZONE_RETENTION_MANAGER_ITERATOR_MAX_ENTRIES_DEFAULT =
       1000;
 
+  public static final String OZONE_LIFECYCLE_CONFIGURATION_ENABLED_KEY =
+      "ozone.lifecycle.configuration.enabled";
+
+  public static final boolean OZONE_LIFECYCLE_CONFIGURATION_ENABLED_DEFAULT =
+      false;
+
   /**
    * There is no need to instantiate this class.
    */

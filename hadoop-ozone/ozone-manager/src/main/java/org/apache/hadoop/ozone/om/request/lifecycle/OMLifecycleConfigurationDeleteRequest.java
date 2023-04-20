@@ -44,6 +44,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.Map;
 
+import static org.apache.hadoop.ozone.om.exceptions.OMException.ResultCodes.INVALID_REQUEST;
 import static org.apache.hadoop.ozone.om.lock.OzoneManagerLock.Resource.BUCKET_LOCK;
 
 /**
@@ -55,6 +56,19 @@ public class OMLifecycleConfigurationDeleteRequest extends OMClientRequest {
 
   public OMLifecycleConfigurationDeleteRequest(OMRequest omRequest) {
     super(omRequest);
+  }
+
+  @Override
+  public OMRequest preExecute(OzoneManager ozoneManager) throws IOException {
+    if (!ozoneManager.isLifecycleConfigurationEnabled()) {
+      throw new OMException("Unsupported operation", INVALID_REQUEST);
+    }
+
+    return getOmRequest().toBuilder()
+        .setUserInfo(getUserInfo())
+        .setDeleteLifecycleConfigurationRequest(getOmRequest()
+            .getDeleteLifecycleConfigurationRequest())
+        .build();
   }
 
   @Override

@@ -75,6 +75,7 @@ public class TestOMLifecycleConfigurationRequest {
     when(ozoneManager.isRatisEnabled()).thenReturn(true);
     auditLogger = mock(AuditLogger.class);
     when(ozoneManager.getAuditLogger()).thenReturn(auditLogger);
+    when(ozoneManager.isLifecycleConfigurationEnabled()).thenReturn(true);
     Mockito.doNothing().when(auditLogger).logWrite(any(AuditMessage.class));
   }
 
