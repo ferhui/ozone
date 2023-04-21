@@ -2164,6 +2164,8 @@ message LifecycleConfiguration {
   required string owner = 3;
   optional uint64 creationTime = 4;
   repeated LifecycleRule rules = 5;
+  optional uint64 objectID = 6;
+  optional uint64 updateID = 7;
 }
 
 message CreateLifecycleConfigurationRequest {

@@ -19,6 +19,7 @@ package org.apache.hadoop.ozone.om.helpers;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.hadoop.ozone.OzoneConsts;
+import org.apache.hadoop.ozone.audit.Auditable;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleRule;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleConfiguration;
 
@@ -31,7 +32,8 @@ import java.util.stream.Collectors;
 /**
  * A class that encapsulates lifecycle configuration.
  */
-public class OmLifecycleConfiguration {
+public class OmLifecycleConfiguration extends WithObjectID
+    implements Auditable {
   public static final int LC_MAX_RULES = 1000;
   private String volume;
   private String bucket;
@@ -40,16 +42,18 @@ public class OmLifecycleConfiguration {
   private List<OmLCRule> rules;
 
   OmLifecycleConfiguration(String volume, String bucket, String owner,
-       List<OmLCRule> rules) {
+      List<OmLCRule> rules, long objectID, long updateID) {
     this.volume = volume;
     this.bucket = bucket;
     this.owner = owner;
     this.rules = rules;
+    this.objectID = objectID;
+    this.updateID = updateID;
   }
 
   OmLifecycleConfiguration(String volume, String bucket, String owner,
-      long creationTime, List<OmLCRule> rules) {
-    this(volume, bucket, owner, rules);
+      long creationTime, List<OmLCRule> rules, long objectID, long updateID) {
+    this(volume, bucket, owner, rules, objectID, updateID);
     this.creationTime = creationTime;
   }
 
@@ -135,7 +139,9 @@ public class OmLifecycleConfiguration {
         .setBucket(this.bucket)
         .setOwner(this.owner)
         .setCreationTime(this.creationTime)
-        .setRules(this.rules);
+        .setRules(this.rules)
+        .setObjectID(this.objectID)
+        .setUpdateID(this.updateID);
   }
 
   @Override
@@ -154,6 +160,8 @@ public class OmLifecycleConfiguration {
         .setOwner(owner)
         .setRules(rules)
         .setCreationTime(creationTime)
+        .setObjectID(objectID)
+        .setUpdateID(updateID)
         .build();
   }
 
@@ -167,8 +175,9 @@ public class OmLifecycleConfiguration {
         .setBucket(bucket)
         .setOwner(owner)
         .setCreationTime(creationTime)
-        .addAllRules(rulesProtoBuf);
-
+        .addAllRules(rulesProtoBuf)
+        .setObjectID(objectID)
+        .setUpdateID(updateID);
     return b.build();
   }
 
@@ -193,8 +202,17 @@ public class OmLifecycleConfiguration {
         .setVolume(lifecycleConfiguration.getVolume())
         .setBucket(lifecycleConfiguration.getBucket())
         .setOwner(lifecycleConfiguration.getOwner())
-        .setCreationTime(lifecycleConfiguration.getCreationTime())
         .setRules(rulesList);
+
+    if (lifecycleConfiguration.hasCreationTime()) {
+      builder.setCreationTime(lifecycleConfiguration.getCreationTime());
+    }
+    if (lifecycleConfiguration.hasObjectID()) {
+      builder.setObjectID(lifecycleConfiguration.getObjectID());
+    }
+    if (lifecycleConfiguration.hasUpdateID()) {
+      builder.setUpdateID(lifecycleConfiguration.getUpdateID());
+    }
 
     return builder.build();
   }
@@ -204,6 +222,7 @@ public class OmLifecycleConfiguration {
     auditMap.put(OzoneConsts.VOLUME, this.volume);
     auditMap.put(OzoneConsts.BUCKET, this.bucket);
     auditMap.put(OzoneConsts.OWNER, this.owner);
+    auditMap.put(OzoneConsts.CREATION_TIME, String.valueOf(this.creationTime));
 
     return auditMap;
   }
@@ -217,6 +236,8 @@ public class OmLifecycleConfiguration {
     private String owner;
     private long creationTime;
     private List<OmLCRule> rules;
+    private long objectID;
+    private long updateID;
 
     public Builder() {
       this.volume = "";
@@ -255,9 +276,20 @@ public class OmLifecycleConfiguration {
       return this;
     }
 
+    public Builder setObjectID(long oID) {
+      this.objectID = oID;
+      return this;
+
+    }
+
+    public Builder setUpdateID(long uID) {
+      this.updateID = uID;
+      return this;
+    }
+
     public OmLifecycleConfiguration build() {
       return new OmLifecycleConfiguration(volume, bucket, owner, creationTime,
-          rules);
+          rules, objectID, updateID);
     }
   }
 }

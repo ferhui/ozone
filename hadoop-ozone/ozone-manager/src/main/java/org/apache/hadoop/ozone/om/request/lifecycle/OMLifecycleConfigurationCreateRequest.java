@@ -141,6 +141,8 @@ public class OMLifecycleConfigurationCreateRequest extends OMClientRequest {
             volumeName);
         throw new OMException("Bucket doesn't exist", BUCKET_NOT_FOUND);
       }
+      omLifecycleConfiguration.setUpdateID(transactionLogIndex,
+          ozoneManager.isRatisEnabled());
 
       metadataManager.getLifecycleConfigurationsTable().addCacheEntry(
           new CacheKey<>(bucketKey), new CacheValue<>(
