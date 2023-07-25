@@ -286,6 +286,8 @@ import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_HANDLER_COUNT_KEY
 import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_HTTP_AUTH_TYPE;
 import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_KERBEROS_KEYTAB_FILE_KEY;
 import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_KERBEROS_PRINCIPAL_KEY;
+import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_LIFECYCLE_LIST_ALL_ALLOWED;
+import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_LIFECYCLE_LIST_ALL_ALLOWED_DEFAULT;
 import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_METRICS_SAVE_INTERVAL;
 import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_METRICS_SAVE_INTERVAL_DEFAULT;
 import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_S3_GPRC_SERVER_ENABLED;
@@ -434,6 +436,7 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
   private final ReplicationConfigValidator replicationConfigValidator;
 
   private boolean allowListAllVolumes;
+  private boolean allowListAllLifecycleConfigurations;
   // Adding parameters needed for VolumeRequests here, so that during request
   // execution, we can get from ozoneManager.
   private final long maxUserVolumeCount;
@@ -767,6 +770,9 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     this.allowListAllVolumes = configuration.getBoolean(
         OZONE_OM_VOLUME_LISTALL_ALLOWED,
         OZONE_OM_VOLUME_LISTALL_ALLOWED_DEFAULT);
+    this.allowListAllLifecycleConfigurations = configuration.getBoolean(
+        OZONE_OM_LIFECYCLE_LIST_ALL_ALLOWED,
+        OZONE_OM_LIFECYCLE_LIST_ALL_ALLOWED_DEFAULT);
   }
 
   /**
@@ -2984,6 +2990,35 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     }
   }
 
+  @Override
+  public List<OmLifecycleConfiguration> listAllLifeCycleConfigurations(
+      String prevKey, int maxKeys) throws IOException {
+    boolean auditSuccess = true;
+    Map<String, String> auditMap = new LinkedHashMap<>();
+    auditMap.put(OzoneConsts.PREV_KEY, prevKey);
+    auditMap.put(OzoneConsts.MAX_KEYS, String.valueOf(maxKeys));
+    auditMap.put(OzoneConsts.USERNAME, null);
+    try {
+      if (!allowListAllLifecycleConfigurations) {
+        if (isAclEnabled) {
+          omMetadataReader.checkAcls(ResourceType.VOLUME, StoreType.OZONE, ACLType.READ,
+              OzoneConsts.OZONE_ROOT, null, null);
+        }
+      }
+      return lifecycleConfigurationManager.listLifecycleConfigurations("",
+          prevKey, maxKeys);
+    } catch (Exception ex) {
+      auditSuccess = false;
+      AUDIT.logReadFailure(buildAuditMessageForFailure(
+          OMAction.LIST_LIFECYCLE_CONFIGURATION, auditMap, ex));
+      throw ex;
+    } finally {
+      if (auditSuccess) {
+        AUDIT.logReadSuccess(buildAuditMessageForSuccess(
+            OMAction.LIST_LIFECYCLE_CONFIGURATION, auditMap));
+      }
+    }
+  }
   /**
    * Returns a list of lifecycle configurations for a specific user,
    * Or return all if the calling user is an admin and no userName passed.

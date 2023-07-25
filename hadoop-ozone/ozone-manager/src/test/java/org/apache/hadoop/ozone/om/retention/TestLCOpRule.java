@@ -52,7 +52,7 @@ public class TestLCOpRule {
   @Test
   public void testInApplicableExpiration() throws IOException {
     OmKeyInfo key = RetentionTestUtils.getKey("/spark/logs/log1",
-        Instant.now().minus(5, ChronoUnit.DAYS).getEpochSecond());
+        Instant.now().minus(5, ChronoUnit.DAYS).toEpochMilli());
 
     RetentionTestUtils.TestRetentionManager retentionManager =
         new RetentionTestUtils.TestRetentionManager();

@@ -2549,24 +2549,43 @@ public final class OzoneManagerProtocolClientSideTranslatorPB
     }
   }
 
+  public List<OmLifecycleConfiguration> listAllLifeCycleConfigurations(
+      String prevKey, int maxKeys) throws IOException {
+    ListLifecycleConfigurationsRequest.Builder builder =
+        ListLifecycleConfigurationsRequest.newBuilder();
+
+    builder.setMaxKeys(maxKeys);
+
+    if (!Strings.isNullOrEmpty(prevKey)) {
+      builder.setPrevKey(prevKey);
+    }
+
+    return listLifecycleConfigurations(builder.build());
+  }
+
   @Override
   public List<OmLifecycleConfiguration> listLifeCycleConfigurationsByUser(
       String userName, String prevKey, int maxKeys) throws IOException {
-    List<OmLifecycleConfiguration> lifecycleConfigurations = new ArrayList<>();
     ListLifecycleConfigurationsRequest.Builder builder =
         ListLifecycleConfigurationsRequest.newBuilder();
 
     builder.setUserName(userName);
     builder.setMaxKeys(maxKeys);
 
-    if (prevKey != null) {
+    if (!Strings.isNullOrEmpty(prevKey)) {
       builder.setPrevKey(prevKey);
     }
 
-    ListLifecycleConfigurationsRequest request = builder.build();
+    return listLifecycleConfigurations(builder.build());
+  }
+
+  private List<OmLifecycleConfiguration> listLifecycleConfigurations(
+      ListLifecycleConfigurationsRequest listRequest) throws IOException {
+
+    List<OmLifecycleConfiguration> lifecycleConfigurations = new ArrayList<>();
 
     OMRequest omRequest = createOMRequest(Type.ListLifecycleConfigurations)
-        .setListLifecycleConfigurationsRequest(request)
+        .setListLifecycleConfigurationsRequest(listRequest)
         .build();
 
     ListLifecycleConfigurationsResponse resp = handleError(submitRequest(

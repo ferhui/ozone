@@ -41,19 +41,19 @@ public class TestLCOpCurrentExpiration {
 
     // A key last modified 4 days ago.
     OmKeyInfo key1 = RetentionTestUtils.getKey(now.minus(days + 1,
-        ChronoUnit.DAYS).getEpochSecond());
+        ChronoUnit.DAYS).toEpochMilli());
     assertTrue(action.check(key1), "Key is supposed to be expired found unexpired");
 
     // A key last modified 2 days ago.
     OmKeyInfo key2 = RetentionTestUtils.getKey(now.minus(days - 1,
-        ChronoUnit.DAYS).getEpochSecond());
+        ChronoUnit.DAYS).toEpochMilli());
     assertFalse(action.check(key2), "Key is supposed to be unexpired found expired");
 
     // A key last modified 3 days ago.
     // A key is considered expired if the difference between
     // (last modification day + expiration days) and now >= 1
     OmKeyInfo key3 = RetentionTestUtils.getKey(now.minus(days,
-        ChronoUnit.DAYS).getEpochSecond());
+        ChronoUnit.DAYS).toEpochMilli());
     assertFalse(action.check(key3), "Key is supposed to be unexpired found expired");
   }
 

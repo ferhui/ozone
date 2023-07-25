@@ -363,10 +363,14 @@ public class RetentionManagerImpl implements RetentionManager {
               return;
             }
 
+            long lifecycleConfigurationCnt = 0;
             while (iterator.hasNext()) {
+              lifecycleConfigurationCnt++;
               OmLifecycleConfiguration lcc = iterator.next();
               executor.submit(() -> processLifeCycleConfiguration(lcc));
             }
+            LOG.debug("Processed {} lifecycle configurations",
+                lifecycleConfigurationCnt);
           }
         } catch (Exception e) {
           LOG.warn("RuntimeException during RetentionService.run(): ", e);
@@ -495,8 +499,7 @@ public class RetentionManagerImpl implements RetentionManager {
 
     List<OmLifecycleConfiguration> getNextList(String prevKey) throws
         IOException {
-      return om.listLifeCycleConfigurationsByUser(userName, prevKey,
-          iteratorMaxEntries);
+      return om.listAllLifeCycleConfigurations(prevKey, iteratorMaxEntries);
     }
   }
 }

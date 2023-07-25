@@ -47,20 +47,20 @@ public class LCOpCurrentExpiration implements LCOpAction {
     // S3 uses both terms (creation and modification)
     // referring to modification date.
     long creationEpoch = key.getModificationTime();
-    Instant creationDate = Instant.ofEpochSecond(creationEpoch);
+    Instant creationDate = Instant.ofEpochMilli(creationEpoch);
     Instant now = Instant.now();
 
     if (expiration.getDays() > 0) {
       Instant expirationDate = creationDate.plus(expiration.getDays(),
           ChronoUnit.DAYS);
-      return Duration.between(expirationDate, now).toDays() >= 1;
+      return Duration.between(expirationDate, now).getSeconds() >= 1;
     }
 
     if (!StringUtils.isEmpty(expiration.getDate())) {
       // The date value must conform to the ISO 8601 format.
       // The time is always midnight UTC.
       Instant expirationDate = Instant.parse(expiration.getDate());
-      return Duration.between(expirationDate, now).toDays() >= 1;
+      return Duration.between(expirationDate, now).getSeconds() >= 1;
     }
 
     // This case should never happen, unless the expiration is invalid.

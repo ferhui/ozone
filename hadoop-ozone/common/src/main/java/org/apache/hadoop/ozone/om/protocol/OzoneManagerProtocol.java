@@ -1152,6 +1152,17 @@ public interface OzoneManagerProtocol
       String userName, String prevKey, int maxKeys) throws IOException;
 
   /**
+   * Returns a list of all lifecycle configurations.
+   *
+   * @param prevKey last key from previous call
+   * @param maxKeys max count of entries in returned list
+   * @return a list of lifecycle configurations of a user
+   * @throws IOException
+   */
+  List<OmLifecycleConfiguration> listAllLifeCycleConfigurations(
+      String prevKey, int maxKeys) throws IOException;
+
+  /**
    * Gets the lifecycle configuration information.
    * @param volumeName - Volume name.
    * @param bucketName - Bucket name.

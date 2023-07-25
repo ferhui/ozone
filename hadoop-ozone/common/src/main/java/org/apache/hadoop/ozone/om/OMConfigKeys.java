@@ -605,4 +605,10 @@ public final class OMConfigKeys {
   public static final String OZONE_OM_MAX_BUCKET =
       "ozone.om.max.buckets";
   public static final int OZONE_OM_MAX_BUCKET_DEFAULT = 100000;
+
+  public static final String OZONE_OM_LIFECYCLE_LIST_ALL_ALLOWED =
+      "ozone.om.lifecycle.configuration.list.all.allowed";
+
+  public static final boolean OZONE_OM_LIFECYCLE_LIST_ALL_ALLOWED_DEFAULT =
+      true;
 }
