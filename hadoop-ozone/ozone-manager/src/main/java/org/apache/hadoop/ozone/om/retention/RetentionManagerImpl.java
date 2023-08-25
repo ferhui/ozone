@@ -42,6 +42,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -67,9 +69,8 @@ public class RetentionManagerImpl implements RetentionManager {
   private static final ClientId CLIENT_ID = ClientId.randomId();
   private static final Logger LOG =
       LoggerFactory.getLogger(RetentionManagerImpl.class);
-
-  private final AtomicLong runCount = new AtomicLong(0);
   private LifecycleMetrics metrics;
+  private final AtomicLong runCount = new AtomicLong(0);
   private int iteratorMaxEntries;
   private OzoneConfiguration ozoneConfiguration;
 
@@ -154,7 +155,8 @@ public class RetentionManagerImpl implements RetentionManager {
   private void processLifeCycleConfiguration(OmLifecycleConfiguration lcc) {
     String volume = lcc.getVolume();
     String bucket = lcc.getBucket();
-
+    Instant start = Instant.now();
+    metrics.incProcessLifecycleCount(bucket);
     LOG.info("Started processing lifecycle configuration volume: " + volume +
         " bucket: " + bucket);
 
@@ -173,6 +175,7 @@ public class RetentionManagerImpl implements RetentionManager {
         if (!rule.isEnabled()) {
           continue;
         }
+        metrics.incCheckKeyCount(bucket);
         if(processLifeCycleRule(keyInfo, rule)) {
           if (rule.isPrefixEnable()) {
             metrics.incProcessKeyByPrefixSuccessCount(bucket);
@@ -185,8 +188,11 @@ public class RetentionManagerImpl implements RetentionManager {
       }
     }
 
+    Instant end = Instant.now();
+    Duration duration = Duration.between(start, end);
+    metrics.totalProcessTimeMs(bucket, duration.toMillis());
     LOG.info("Finished processing lifecycle configuration volume: " + volume +
-        " bucket: " + bucket);
+        " bucket: " + bucket + " task time: " + duration.toMillis() + "ms");
   }
 
   /**
@@ -466,10 +472,15 @@ public class RetentionManagerImpl implements RetentionManager {
             while (iterator.hasNext() && isEnabled()) {
               lifecycleConfigurationCnt++;
               OmLifecycleConfiguration lcc = iterator.next();
+              buckets.add(lcc.getBucket());
               executor.submit(() -> processLifeCycleConfiguration(lcc));
+              metrics.setLifecycleActiveThreadCount(executor.getActiveCount());
+              metrics.setLifecycleMaxThreadCount(executor.getMaximumPoolSize());
             }
+            metrics.setLifecycleConfigurationCount(lifecycleConfigurationCnt);
             LOG.debug("Processed {} lifecycle configurations",
                 lifecycleConfigurationCnt);
+            metrics.removeDeletedBucketMetrics(buckets);
           }
         } catch (Exception e) {
           LOG.warn("RuntimeException during RetentionService.run(): ", e);
@@ -561,6 +572,7 @@ public class RetentionManagerImpl implements RetentionManager {
      */
     List<OmKeyInfo> getNextListOfKeys(String prevKey) throws
         IOException {
+      metrics.incSentListRequestCount(bucketName);
       return om.listKeys(volumeName, bucketName, prevKey, keyPrefix,
           iteratorMaxEntries).getKeys();
     }
