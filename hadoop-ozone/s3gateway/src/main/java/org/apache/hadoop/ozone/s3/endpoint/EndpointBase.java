@@ -377,11 +377,6 @@ public abstract class EndpointBase implements Auditor {
     } catch (DateTimeParseException ex) {
       throw S3ErrorTable.newError(S3ErrorTable.INVALID_REQUEST, bucketName);
     } catch (Exception e) {
-      if (OmUtils.isWrappingAccessControlException(e)) {
-        throw Objects.requireNonNull(
-            S3ErrorTable.getAccessControlDeniedError(
-                OmUtils.unWrappingAccessControlException(e)));
-      }
       throw e;
     }
   }
@@ -399,11 +394,6 @@ public abstract class EndpointBase implements Auditor {
       }
       throw ex;
     } catch (Exception e) {
-      if (OmUtils.isWrappingAccessControlException(e)) {
-        throw Objects.requireNonNull(
-            S3ErrorTable.getAccessControlDeniedError(
-                OmUtils.unWrappingAccessControlException(e)));
-      }
       throw e;
     }
   }
@@ -421,11 +411,6 @@ public abstract class EndpointBase implements Auditor {
       }
       throw ex;
     } catch (Exception e) {
-      if (OmUtils.isWrappingAccessControlException(e)) {
-        throw Objects.requireNonNull(
-            S3ErrorTable.getAccessControlDeniedError(
-                OmUtils.unWrappingAccessControlException(e)));
-      }
       throw e;
     }
   }
