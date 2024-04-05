@@ -24,10 +24,10 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.List;
-import java.util.Map;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -42,6 +42,7 @@ import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.om.helpers.BucketLayout;
 import org.apache.hadoop.ozone.om.helpers.OmBucketInfo;
 
+import org.apache.hadoop.ozone.om.helpers.KeyValueUtil;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyLocationInfo;
 import org.apache.hadoop.ozone.om.lock.OzoneLockProvider;
@@ -137,9 +138,12 @@ public class TestOMKeyCreateRequest extends TestOMKeyRequest {
       boolean setKeyPathLock, boolean setFileSystemPaths) throws Exception {
     when(ozoneManager.getOzoneLockProvider()).thenReturn(
         new OzoneLockProvider(setKeyPathLock, setFileSystemPaths));
+    Map<String, String> tags = new HashMap<>();
+    tags.put("tag-key1", "tag-value1");
+    tags.put("tag-key2", "tag-value2");
 
     OMRequest modifiedOmRequest =
-        doPreExecute(createKeyRequest(false, 0));
+        doPreExecute(createKeyRequest(false, 0, Collections.emptyMap(), tags));
 
     OMKeyCreateRequest omKeyCreateRequest =
         getOMKeyCreateRequest(modifiedOmRequest);
@@ -171,10 +175,10 @@ public class TestOMKeyCreateRequest extends TestOMKeyRequest {
         .getCreateKeyResponse().getKeyInfo().getKeyLocationListCount());
 
     // Disk should have 1 version, as it is fresh key create.
-    Assertions.assertEquals(1,
-        omMetadataManager.getOpenKeyTable(
-                omKeyCreateRequest.getBucketLayout())
-            .get(openKey).getKeyLocationVersions().size());
+    OmKeyInfo openKeyInfo = omMetadataManager.getOpenKeyTable(getBucketLayout()).get(openKey);
+    Assertions.assertEquals(1, openKeyInfo.getKeyLocationVersions().size());
+    Assertions.assertEquals("tag-value1", openKeyInfo.getTags().get("tag-key1"));
+    Assertions.assertEquals("tag-value2", openKeyInfo.getTags().get("tag-key2"));
 
     // Write to DB like key commit.
     omMetadataManager.getKeyTable(omKeyCreateRequest.getBucketLayout())
@@ -182,9 +186,13 @@ public class TestOMKeyCreateRequest extends TestOMKeyRequest {
             .getOpenKeyTable(omKeyCreateRequest.getBucketLayout())
             .get(openKey));
 
+    tags.remove("tag-key1");
+    tags.remove("tag-key2");
+    tags.put("tag-key3", "tag-value3");
+
     // Override same key again
     modifiedOmRequest =
-        doPreExecute(createKeyRequest(false, 0));
+        doPreExecute(createKeyRequest(false, 0, Collections.emptyMap(), tags));
 
     id = modifiedOmRequest.getCreateKeyRequest().getClientID();
     openKey = getOpenKey(id);
@@ -210,11 +218,11 @@ public class TestOMKeyCreateRequest extends TestOMKeyRequest {
         .getCreateKeyResponse().getKeyInfo().getKeyLocationListCount());
 
     // Disk should have 1 versions when bucket versioning is off.
-    Assertions.assertEquals(1,
-        omMetadataManager.getOpenKeyTable(
-                omKeyCreateRequest.getBucketLayout())
-            .get(openKey).getKeyLocationVersions().size());
-
+    openKeyInfo = omMetadataManager.getOpenKeyTable(getBucketLayout()).get(openKey);
+    Assertions.assertEquals(1, openKeyInfo.getKeyLocationVersions().size());
+    Assertions.assertEquals("tag-value3", openKeyInfo.getTags().get("tag-key3"));
+    Assertions.assertFalse(openKeyInfo.getTags().containsKey("tag-key1"));
+    Assertions.assertFalse(openKeyInfo.getTags().containsKey("tag-key2"));
   }
 
   @ParameterizedTest
@@ -646,8 +654,17 @@ public class TestOMKeyCreateRequest extends TestOMKeyRequest {
   }
 
   private OMRequest createKeyRequest(boolean isMultipartKey, int partNumber,
-                                     String keyName) {
-    return createKeyRequest(isMultipartKey, partNumber, keyName, null);
+                                     Map<String, String> metadata, Map<String, String> tags) {
+    return createKeyRequest(isMultipartKey, partNumber, keyName, metadata, tags);
+  }
+
+  private OMRequest createKeyRequest(boolean isMultipartKey, int partNumber,
+      String keyName) {
+    return createKeyRequest(isMultipartKey, partNumber, keyName, Collections.emptyMap(), Collections.emptyMap());
+  }
+
+  private OMRequest createKeyRequest(boolean isMultipartKey, int partNumber, String keyName, Map<String, String> metadata) {
+    return createKeyRequest(isMultipartKey, partNumber, keyName, metadata, Collections.emptyMap());
   }
 
   /**
@@ -664,7 +681,8 @@ public class TestOMKeyCreateRequest extends TestOMKeyRequest {
    */
   protected OMRequest createKeyRequest(boolean isMultipartKey, int partNumber,
                                        String keyName,
-                                       Map<String, String> metadata) {
+                                       Map<String, String> metadata,
+                                       Map<String, String> tags) {
     KeyArgs.Builder keyArgs = KeyArgs.newBuilder()
         .setVolumeName(volumeName).setBucketName(bucketName)
         .setKeyName(keyName).setIsMultipartKey(isMultipartKey)
@@ -682,6 +700,10 @@ public class TestOMKeyCreateRequest extends TestOMKeyRequest {
           .setKey(key)
           .setValue(value)
           .build()));
+    }
+
+    if (tags != null) {
+      keyArgs.addAllTags(KeyValueUtil.toProtobuf(tags));
     }
 
     OzoneManagerProtocolProtos.CreateKeyRequest createKeyRequest =

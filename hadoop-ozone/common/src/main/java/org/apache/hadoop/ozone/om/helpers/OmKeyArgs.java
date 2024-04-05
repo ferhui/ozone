@@ -52,6 +52,7 @@ public final class OmKeyArgs implements Auditable {
   private boolean recursive;
   private boolean headOp;
   private boolean forceUpdateContainerCacheFromSCM;
+  private Map<String, String> tags;
 
   @SuppressWarnings("parameternumber")
   private OmKeyArgs(String volumeName, String bucketName, String keyName,
@@ -61,7 +62,7 @@ public final class OmKeyArgs implements Auditable {
       Map<String, String> metadataMap,
       List<OzoneAcl> acls, boolean sortDatanode,
       boolean latestVersionLocation, boolean recursive, boolean headOp,
-      boolean forceUpdateContainerCacheFromSCM) {
+      boolean forceUpdateContainerCacheFromSCM, Map<String, String> tags) {
     this.volumeName = volumeName;
     this.bucketName = bucketName;
     this.keyName = keyName;
@@ -78,6 +79,7 @@ public final class OmKeyArgs implements Auditable {
     this.recursive = recursive;
     this.headOp = headOp;
     this.forceUpdateContainerCacheFromSCM = forceUpdateContainerCacheFromSCM;
+    this.tags = tags;
   }
 
   public boolean getIsMultipartKey() {
@@ -156,6 +158,14 @@ public final class OmKeyArgs implements Auditable {
     return forceUpdateContainerCacheFromSCM;
   }
 
+  public Map<String, String> getTags() {
+    return tags;
+  }
+
+  public void setTags(Map<String, String> tags) {
+    this.tags = tags;
+  }
+
   @Override
   public Map<String, String> toAuditMap() {
     Map<String, String> auditMap = new LinkedHashMap<>();
@@ -193,7 +203,8 @@ public final class OmKeyArgs implements Auditable {
         .setHeadOp(headOp)
         .setLatestVersionLocation(latestVersionLocation)
         .setAcls(acls)
-        .setForceUpdateContainerCacheFromSCM(forceUpdateContainerCacheFromSCM);
+        .setForceUpdateContainerCacheFromSCM(forceUpdateContainerCacheFromSCM)
+        .addAllTags(tags);
   }
 
   @NotNull
@@ -231,6 +242,7 @@ public final class OmKeyArgs implements Auditable {
     private boolean recursive;
     private boolean headOp;
     private boolean forceUpdateContainerCacheFromSCM;
+    private Map<String, String> tags = new HashMap<>();
 
     public Builder setVolumeName(String volume) {
       this.volumeName = volume;
@@ -325,13 +337,18 @@ public final class OmKeyArgs implements Auditable {
       return this;
     }
 
+    public Builder addAllTags(Map<String, String> keyTags) {
+      this.tags.putAll(keyTags);
+      return this;
+    }
+
     public OmKeyArgs build() {
       return new OmKeyArgs(volumeName, bucketName, keyName, dataSize,
           replicationConfig, locationInfoList, isMultipartKey,
           multipartUploadID,
           multipartUploadPartNumber, metadata, acls,
           sortDatanodesInPipeline, latestVersionLocation, recursive, headOp,
-          forceUpdateContainerCacheFromSCM);
+          forceUpdateContainerCacheFromSCM, tags);
     }
 
   }

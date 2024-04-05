@@ -147,6 +147,15 @@ public final class S3ErrorTable {
       "MalformedXML", "The XML you provided was not well-formed or did not " +
       "validate against our published schema", HTTP_BAD_REQUEST);
 
+  public static final OS3Exception INVALID_TAG = new OS3Exception(
+      "InvalidTag", "Your request contains tag input that is not valid. " +
+      "For example, your request might contain duplicate keys, keys or values " +
+      "that are too long, or system tags.", HTTP_BAD_REQUEST);
+
+  public static final OS3Exception NO_SUCH_TAG_SET = new OS3Exception(
+      "NoSuchTagSet", "The specified tag does not exist.", HTTP_NOT_FOUND);
+
+
   /**
    * Create a new instance of Error.
    * @param e Error Template

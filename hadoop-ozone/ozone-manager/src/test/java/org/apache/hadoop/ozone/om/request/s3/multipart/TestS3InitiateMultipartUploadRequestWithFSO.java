@@ -69,8 +69,11 @@ public class TestS3InitiateMultipartUploadRequestWithFSO
     final long volumeId = omMetadataManager.getVolumeId(volumeName);
     final long bucketId = omMetadataManager.getBucketId(volumeName,
             bucketName);
+    Map<String, String> tags = new HashMap<>();
+    tags.put("tag-key1", "tag-value1");
+    tags.put("tag-key2", "tag-value2");
     OMRequest modifiedRequest = doPreExecuteInitiateMPUWithFSO(volumeName,
-        bucketName, keyName, customMetadata);
+        bucketName, keyName, customMetadata, tags);
 
     S3InitiateMultipartUploadRequest s3InitiateMultipartUploadReqFSO =
         getS3InitiateMultipartUploadReq(modifiedRequest);
@@ -109,6 +112,9 @@ public class TestS3InitiateMultipartUploadRequestWithFSO
     Assertions.assertNotNull(omKeyInfo.getMetadata());
     Assertions.assertEquals("custom-value1", omKeyInfo.getMetadata().get("custom-key1"));
     Assertions.assertEquals("custom-value2", omKeyInfo.getMetadata().get("custom-key2"));
+    Assertions.assertNotNull(omKeyInfo.getTags());
+    Assertions.assertEquals("tag-value1", omKeyInfo.getTags().get("tag-key1"));
+    Assertions.assertEquals("tag-value2", omKeyInfo.getTags().get("tag-key2"));
 
     OmMultipartKeyInfo omMultipartKeyInfo = omMetadataManager
             .getMultipartInfoTable().get(multipartFileKey);

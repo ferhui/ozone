@@ -64,8 +64,12 @@ public class TestS3InitiateMultipartUploadRequest
     customMetadata.put("custom-key1", "custom-value1");
     customMetadata.put("custom-key2", "custom-value2");
 
+    Map<String, String> tags = new HashMap<>();
+    tags.put("tag-key1", "tag-value1");
+    tags.put("tag-key2", "tag-value2");
+
     OMRequest modifiedRequest = doPreExecuteInitiateMPU(volumeName,
-        bucketName, keyName, customMetadata);
+        bucketName, keyName, customMetadata, tags);
 
     S3InitiateMultipartUploadRequest s3InitiateMultipartUploadRequest =
         getS3InitiateMultipartUploadReq(modifiedRequest);
@@ -87,13 +91,12 @@ public class TestS3InitiateMultipartUploadRequest
     Assertions.assertNotNull(openMPUKeyInfo.getLatestVersionLocations());
     Assertions.assertTrue(openMPUKeyInfo.getLatestVersionLocations()
         .isMultipartKey());
-    Assertions.assertNotNull(omMetadataManager.getMultipartInfoTable()
-        .get(multipartKey));
     Assertions.assertNotNull(openMPUKeyInfo.getMetadata());
     Assertions.assertEquals("custom-value1", openMPUKeyInfo.getMetadata().get("custom-key1"));
     Assertions.assertEquals("custom-value2", openMPUKeyInfo.getMetadata().get("custom-key2"));
-
-    Assertions.assertNotNull(omMetadataManager.getMultipartInfoTable().get(multipartKey));
+    Assertions.assertNotNull(openMPUKeyInfo.getTags());
+    Assertions.assertEquals("tag-value1", openMPUKeyInfo.getTags().get("tag-key1"));
+    Assertions.assertEquals("tag-value2", openMPUKeyInfo.getTags().get("tag-key2"));
 
     Assertions.assertEquals(modifiedRequest.getInitiateMultiPartUploadRequest()
             .getKeyArgs().getMultipartUploadID(),

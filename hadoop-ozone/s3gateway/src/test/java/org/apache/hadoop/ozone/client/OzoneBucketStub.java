@@ -115,7 +115,8 @@ public final class OzoneBucketStub extends OzoneBucket {
   public OzoneOutputStream createKey(String key, long size,
                                      ReplicationType type,
                                      ReplicationFactor factor,
-                                     Map<String, String> metadata)
+                                     Map<String, String> metadata,
+                                     Map<String, String> tags)
       throws IOException {
     ReplicationConfig replication = ReplicationConfig.fromTypeAndFactor(type, factor);
     return createKey(key, size, replication, metadata);
@@ -147,7 +148,7 @@ public final class OzoneBucketStub extends OzoneBucket {
                 System.currentTimeMillis(),
                 System.currentTimeMillis(),
                 new ArrayList<>(), finalReplicationCon, metadata, null,
-                () -> readKey(key), true
+                () -> readKey(key), true, Collections.EMPTY_MAP
             ));
             super.close();
           }
@@ -186,7 +187,7 @@ public final class OzoneBucketStub extends OzoneBucket {
                 System.currentTimeMillis(),
                 System.currentTimeMillis(),
                 new ArrayList<>(), rConfig, objectMetadata, null,
-                null, false
+                null, false, Collections.EMPTY_MAP
             ));
           }
 
@@ -278,7 +279,8 @@ public final class OzoneBucketStub extends OzoneBucket {
           ozoneKeyDetails.getModificationTime().toEpochMilli(),
           ozoneKeyDetails.getReplicationConfig(),
           ozoneKeyDetails.getMetadata(),
-          ozoneKeyDetails.isFile());
+          ozoneKeyDetails.isFile(),
+          ozoneKeyDetails.getTags());
     } else {
       throw new OMException(ResultCodes.KEY_NOT_FOUND);
     }
@@ -457,7 +459,7 @@ public final class OzoneBucketStub extends OzoneBucket {
           System.currentTimeMillis(),
           new ArrayList<>(), getReplicationConfig(),
           keyToMultipartUpload.get(key).getMetadata(), null,
-          () -> readKey(key), true
+          () -> readKey(key), true, Collections.EMPTY_MAP
       ));
     }
 
@@ -605,7 +607,7 @@ public final class OzoneBucketStub extends OzoneBucket {
         System.currentTimeMillis(),
         System.currentTimeMillis(),
         new ArrayList<>(), replicationConfig, new HashMap<>(), null,
-        () -> readKey(keyName), false));
+        () -> readKey(keyName), false, Collections.EMPTY_MAP));
   }
 
   private void assertDoesNotExist(String keyName) throws OMException {

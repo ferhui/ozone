@@ -54,7 +54,7 @@ import org.slf4j.LoggerFactory;
  * datanode. Also, this is the metadata written to om.db on server side.
  */
 public final class OmKeyInfo extends WithParentObjectId
-    implements CopyObject<OmKeyInfo> {
+    implements CopyObject<OmKeyInfo>, WithTags {
   private static final Logger LOG = LoggerFactory.getLogger(OmKeyInfo.class);
 
   private static final Codec<OmKeyInfo> CODEC_TRUE = newCodec(true);
@@ -100,6 +100,11 @@ public final class OmKeyInfo extends WithParentObjectId
    */
   private List<OzoneAcl> acls;
 
+  /**
+   * Used for S3 tags.
+   */
+  private Map<String, String> tags;
+
   @SuppressWarnings("parameternumber")
   OmKeyInfo(String volumeName, String bucketName, String keyName,
       List<OmKeyLocationInfoGroup> versions, long dataSize,
@@ -107,7 +112,7 @@ public final class OmKeyInfo extends WithParentObjectId
       ReplicationConfig replicationConfig,
       Map<String, String> metadata,
       FileEncryptionInfo encInfo, List<OzoneAcl> acls,
-      long objectID, long updateID, FileChecksum fileChecksum) {
+      long objectID, long updateID, FileChecksum fileChecksum, Map<String, String> tags) {
     this.volumeName = volumeName;
     this.bucketName = bucketName;
     this.keyName = keyName;
@@ -122,6 +127,7 @@ public final class OmKeyInfo extends WithParentObjectId
     this.objectID = objectID;
     this.updateID = updateID;
     this.fileChecksum = fileChecksum;
+    this.tags = tags;
   }
 
   @SuppressWarnings("parameternumber")
@@ -132,10 +138,10 @@ public final class OmKeyInfo extends WithParentObjectId
             Map<String, String> metadata,
             FileEncryptionInfo encInfo, List<OzoneAcl> acls,
             long parentObjectID, long objectID, long updateID,
-            FileChecksum fileChecksum, boolean isFile) {
+            FileChecksum fileChecksum, boolean isFile, Map<String, String> tags) {
     this(volumeName, bucketName, keyName, versions, dataSize,
             creationTime, modificationTime, replicationConfig, metadata,
-            encInfo, acls, objectID, updateID, fileChecksum);
+            encInfo, acls, objectID, updateID, fileChecksum, tags);
     this.fileName = fileName;
     this.parentObjectID = parentObjectID;
     this.isFile = isFile;
@@ -214,6 +220,16 @@ public final class OmKeyInfo extends WithParentObjectId
 
   public boolean isHsync() {
     return metadata.containsKey(OzoneConsts.HSYNC_CLIENT_ID);
+  }
+
+  @Override
+  public Map<String, String> getTags() {
+    return tags;
+  }
+
+  @Override
+  public void setTags(Map<String, String> tags) {
+    this.tags = tags;
   }
 
   /**
@@ -468,9 +484,11 @@ public final class OmKeyInfo extends WithParentObjectId
     private FileChecksum fileChecksum;
 
     private boolean isFile;
+    private Map<String, String> tags;
 
     public Builder() {
       this.metadata = new HashMap<>();
+      this.tags = new HashMap<>();
       omKeyLocationInfoGroups = new ArrayList<>();
       acls = new ArrayList<>();
     }
@@ -585,12 +603,22 @@ public final class OmKeyInfo extends WithParentObjectId
       return this;
     }
 
+    public Builder addTag(String key, String value) {
+      tags.put(key, value);
+      return this;
+    }
+
+    public Builder addAllTags(Map<String, String> keyTags) {
+      tags.putAll(keyTags);
+      return this;
+    }
+
     public OmKeyInfo build() {
       return new OmKeyInfo(
               volumeName, bucketName, keyName, fileName,
               omKeyLocationInfoGroups, dataSize, creationTime,
               modificationTime, replicationConfig, metadata, encInfo, acls,
-              parentObjectID, objectID, updateID, fileChecksum, isFile);
+              parentObjectID, objectID, updateID, fileChecksum, isFile, tags);
     }
   }
 
@@ -675,6 +703,7 @@ public final class OmKeyInfo extends WithParentObjectId
         .setCreationTime(creationTime)
         .setModificationTime(modificationTime)
         .addAllMetadata(KeyValueUtil.toProtobuf(metadata))
+        .addAllTags(KeyValueUtil.toProtobuf(getTags()))
         .addAllAcls(OzoneAclUtil.toProtobuf(acls))
         .setObjectID(objectID)
         .setUpdateID(updateID)
@@ -719,9 +748,11 @@ public final class OmKeyInfo extends WithParentObjectId
             .fromProto(keyInfo.getType(), keyInfo.getFactor(),
                 keyInfo.getEcReplicationConfig()))
         .addAllMetadata(KeyValueUtil.getFromProtobuf(keyInfo.getMetadataList()))
+        .addAllTags(KeyValueUtil.getFromProtobuf(keyInfo.getTagsList()))
         .setFileEncryptionInfo(keyInfo.hasFileEncryptionInfo() ?
             OMPBHelper.convert(keyInfo.getFileEncryptionInfo()) : null)
         .setAcls(OzoneAclUtil.fromProtobuf(keyInfo.getAclsList()));
+
     if (keyInfo.hasObjectID()) {
       builder.setObjectID(keyInfo.getObjectID());
     }
@@ -847,6 +878,9 @@ public final class OmKeyInfo extends WithParentObjectId
 
     if (fileChecksum != null) {
       builder.setFileChecksum(fileChecksum);
+    }
+    if (getTags() != null) {
+      tags.forEach(builder::addTag);
     }
 
     return builder.build();

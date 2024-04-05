@@ -599,6 +599,49 @@ public abstract class TestOzoneRpcClientAbstract {
 
   }
 
+  @ParameterizedTest
+  @MethodSource("bucketLayouts")
+  public void testCreateKeyWithMetadataAndTags(BucketLayout bucketLayout) throws Exception {
+    String volumeName = UUID.randomUUID().toString();
+    String bucketName = UUID.randomUUID().toString();
+    String keyName = UUID.randomUUID().toString();
+    String value = "sample value";
+    OzoneVolume volume = null;
+    store.createVolume(volumeName);
+
+    volume = store.getVolume(volumeName);
+    BucketArgs bucketArgs =
+        BucketArgs.newBuilder().setBucketLayout(bucketLayout).build();
+    volume.createBucket(bucketName, bucketArgs);
+
+    OzoneBucket ozoneBucket = volume.getBucket(bucketName);
+
+    Map<String, String> customMetadata = new HashMap<>();
+    customMetadata.put("custom-key1", "custom-value1");
+    customMetadata.put("custom-key2", "custom-value2");
+
+    Map<String, String> tags = new HashMap<>();
+    tags.put("tag-key1", "tag-value1");
+    tags.put("tag-key2", "tag-value2");
+
+    writeKey(ozoneBucket, keyName, ONE, value, value.length(), customMetadata, tags);
+
+    OzoneKeyDetails keyDetails = ozoneBucket.getKey(keyName);
+
+    Map<String, String> keyMetadata = keyDetails.getMetadata();
+
+    Map<String, String> keyTags = keyDetails.getTags();
+
+    assertEquals("custom-value1", keyMetadata.get("custom-key1"));
+    assertEquals("custom-value2", keyMetadata.get("custom-key2"));
+    assertFalse(keyMetadata.containsKey("tag-key1"));
+    assertFalse(keyMetadata.containsKey("tag-key2"));
+
+    assertEquals("tag-value1", keyTags.get("tag-key1"));
+    assertEquals("tag-value2", keyTags.get("tag-key2"));
+    assertFalse(keyTags.containsKey("custom-key1"));
+    assertFalse(keyTags.containsKey("custom-key2"));
+  }
 
   @Test
   public void testCreateBucket()
@@ -1494,8 +1537,15 @@ public abstract class TestOzoneRpcClientAbstract {
                         ReplicationFactor replication, String value,
                         int valueLength)
       throws IOException {
+    writeKey(bucket, keyName, replication, value, valueLength, Collections.EMPTY_MAP, Collections.EMPTY_MAP);
+  }
+
+  private void writeKey(OzoneBucket bucket, String keyName,
+      ReplicationFactor replication, String value,
+      int valueLength, Map<String, String> customMetadata, Map<String, String> tags)
+      throws IOException {
     OzoneOutputStream out = bucket.createKey(keyName, valueLength, RATIS,
-        replication, new HashMap<>());
+        replication, customMetadata, tags);
     out.write(value.getBytes(UTF_8));
     out.close();
   }
@@ -3797,7 +3847,8 @@ public abstract class TestOzoneRpcClientAbstract {
       ReplicationConfig replication, Map<String, String> customMetadata)
       throws Exception {
     // Initiate Multipart upload request
-    String uploadID = initiateMultipartUpload(bucket, keyName, replication, customMetadata);
+    String uploadID = initiateMultipartUpload(bucket, keyName, replication, customMetadata,
+        Collections.EMPTY_MAP);
 
     // Upload parts
     Map<Integer, String> partsMap = new TreeMap<>();
@@ -3877,13 +3928,15 @@ public abstract class TestOzoneRpcClientAbstract {
 
   private String initiateMultipartUpload(OzoneBucket bucket, String keyName,
       ReplicationConfig replicationConfig) throws Exception {
-    return initiateMultipartUpload(bucket, keyName, replicationConfig, Collections.emptyMap());
+    return initiateMultipartUpload(bucket, keyName, replicationConfig,
+        Collections.EMPTY_MAP, Collections.EMPTY_MAP);
   }
 
   private String initiateMultipartUpload(OzoneBucket bucket, String keyName,
-      ReplicationConfig replicationConfig, Map<String, String> customMetadata) throws Exception {
+      ReplicationConfig replicationConfig, Map<String, String> metadata,
+      Map<String, String> tags) throws Exception {
     OmMultipartInfo multipartInfo = bucket.initiateMultipartUpload(keyName,
-        replicationConfig, customMetadata);
+        replicationConfig, metadata, tags);
 
     String uploadID = multipartInfo.getUploadID();
     assertNotNull(uploadID);

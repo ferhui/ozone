@@ -1038,6 +1038,8 @@ message KeyArgs {
     optional hadoop.hdds.ECReplicationConfig ecReplicationConfig = 19;
     // Force OM to update container cache location from SCL
     optional bool forceUpdateContainerCacheFromSCM = 20;
+
+    repeated hadoop.hdds.KeyValue tags = 21;
 }
 
 message KeyLocation {
@@ -1120,6 +1122,7 @@ message KeyInfo {
     optional hadoop.hdds.ECReplicationConfig ecReplicationConfig = 17;
     optional FileChecksumProto fileChecksum = 18;
     optional bool isFile = 19;
+    repeated hadoop.hdds.KeyValue tags = 20;
 }
 
 message BasicKeyInfo {

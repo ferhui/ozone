@@ -52,7 +52,6 @@ import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.om.helpers.DeleteTenantState;
 import org.apache.hadoop.ozone.om.helpers.ErrorInfo;
 import org.apache.hadoop.ozone.om.helpers.OmKeyLocationInfo;
-import org.apache.hadoop.ozone.om.helpers.OmBucketArgs;
 import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartInfo;
 import org.apache.hadoop.ozone.om.helpers.OmMultipartUploadCompleteInfo;
@@ -327,6 +326,8 @@ public interface ClientProtocol {
 
   /**
    * Writes a key in an existing bucket.
+   * This method is deprecated and should not be used for new implementation,
+   * use {@link ClientProtocol#createKey(String, String, String, long, ReplicationConfig, Map)} instead.
    * @param volumeName Name of the Volume
    * @param bucketName Name of the Bucket
    * @param keyName Name of the Key
@@ -348,7 +349,29 @@ public interface ClientProtocol {
    * @param bucketName Name of the Bucket
    * @param keyName Name of the Key
    * @param size Size of the data
-   * @param metadata custom key value metadata
+   * @param metadata Custom key metadata
+   * @param tags Custom key tags (used for S3 object tag)
+   * @return {@link OzoneOutputStream}
+   * @deprecated Use {@link ClientProtocol#createKey(String, String, String, long,
+   * ReplicationConfig, Map, Map)} instead.
+   *
+   */
+  @SuppressWarnings("checkstyle:ParameterNumber")
+  @Deprecated
+  OzoneOutputStream createKey(String volumeName, String bucketName,
+                              String keyName, long size, ReplicationType type,
+                              ReplicationFactor factor,
+                              Map<String, String> metadata,
+                              Map<String, String> tags)
+      throws IOException;
+
+  /**
+   * Writes a key in an existing bucket.
+   * @param volumeName Name of the Volume
+   * @param bucketName Name of the Bucket
+   * @param keyName Name of the Key
+   * @param size Size of the data
+   * @param metadata Custom key metadata
    * @return {@link OzoneOutputStream}
    *
    */
@@ -370,6 +393,17 @@ public interface ClientProtocol {
   OzoneDataStreamOutput createStreamKey(String volumeName, String bucketName,
       String keyName, long size, ReplicationConfig replicationConfig,
       Map<String, String> metadata)
+      throws IOException;
+
+  /**
+   * @param metadata Custom key metadata
+   * @param tags Custom key tags (used for S3 object tag)
+   * @return {@link OzoneOutputStream}
+   *
+   */
+  OzoneOutputStream createKey(String volumeName, String bucketName,
+      String keyName, long size, ReplicationConfig replicationConfig,
+      Map<String, String> metadata, Map<String, String> tags)
       throws IOException;
 
   /**
@@ -510,11 +544,11 @@ public interface ClientProtocol {
 
   /**
    * Initiate Multipart upload.
-   * @param volumeName
-   * @param bucketName
-   * @param keyName
-   * @param type
-   * @param factor
+   * @param volumeName Name of the Volume
+   * @param bucketName Name of the Bucket
+   * @param keyName Name of the Key
+   * @param type Replication type
+   * @param factor Replication factor
    * @return {@link OmMultipartInfo}
    * @throws IOException
    */
@@ -522,6 +556,41 @@ public interface ClientProtocol {
   OmMultipartInfo initiateMultipartUpload(String volumeName, String
       bucketName, String keyName, ReplicationType type, ReplicationFactor
       factor) throws IOException;
+
+  /**
+   * Initiate Multipart upload.
+   * @param volumeName Name of the Volume
+   * @param bucketName Name of the Bucket
+   * @param keyName Name of the Key
+   * @param type Replication type
+   * @param factor Replication factor
+   * @return {@link OmMultipartInfo}
+   * @throws IOException
+   * @deprecated Use {@link ClientProtocol#initiateMultipartUpload(
+   * String, String, String, ReplicationConfig, Map)} instead
+   */
+  @Deprecated
+  OmMultipartInfo initiateMultipartUpload(String volumeName, String
+      bucketName, String keyName, ReplicationType type, ReplicationFactor factor,
+      Map<String, String> metadata) throws IOException;
+
+  /**
+   * Initiate Multipart upload.
+   * @param volumeName Name of the Volume
+   * @param bucketName Name of the Bucket
+   * @param keyName Name of the Key
+   * @param type Replication type
+   * @param factor Replication factor
+   * @param tags Tags used for S3 object tags
+   * @return {@link OmMultipartInfo}
+   * @throws IOException
+   * @deprecated Use {@link ClientProtocol#initiateMultipartUpload(
+   * String, String, String, ReplicationConfig, Map, Map)} instead
+   */
+  @Deprecated
+  OmMultipartInfo initiateMultipartUpload(String volumeName, String
+      bucketName, String keyName, ReplicationType type, ReplicationFactor
+      factor, Map<String, String> metadata, Map<String, String> tags) throws IOException;
 
   /**
    * Initiate Multipart upload.
@@ -549,6 +618,22 @@ public interface ClientProtocol {
   OmMultipartInfo initiateMultipartUpload(String volumeName, String
       bucketName, String keyName, ReplicationConfig replicationConfig,
       Map<String, String> metadata)
+      throws IOException;
+
+  /**
+   * Initiate Multipart upload.
+   * @param volumeName Name of the Volume
+   * @param bucketName Name of the Bucket
+   * @param keyName Name of the Key
+   * @param replicationConfig Replication config
+   * @param metadata Custom key value metadata
+   * @param tags Tags used for S3 object tags
+   * @return {@link OmMultipartInfo}
+   * @throws IOException
+   */
+  OmMultipartInfo initiateMultipartUpload(String volumeName, String
+      bucketName, String keyName, ReplicationConfig replicationConfig,
+      Map<String, String> metadata, Map<String, String> tags)
       throws IOException;
 
   /**

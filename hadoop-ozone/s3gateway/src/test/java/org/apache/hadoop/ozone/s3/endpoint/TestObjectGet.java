@@ -20,11 +20,13 @@
 
 package org.apache.hadoop.ozone.s3.endpoint;
 
+import javax.ws.rs.HEAD;
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MultivaluedHashMap;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
 
@@ -33,10 +35,10 @@ import org.apache.hadoop.ozone.client.OzoneBucket;
 import org.apache.hadoop.ozone.client.OzoneClient;
 import org.apache.hadoop.ozone.client.OzoneClientStub;
 import org.apache.hadoop.ozone.client.io.OzoneInputStream;
-import org.apache.hadoop.ozone.client.io.OzoneOutputStream;
 import org.apache.hadoop.ozone.s3.exception.OS3Exception;
 
 import org.apache.commons.io.IOUtils;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -45,9 +47,12 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.hadoop.ozone.s3.S3GatewayConfigKeys.OZONE_S3G_FSO_DIRECTORY_CREATION_ENABLED;
 import static org.apache.hadoop.ozone.s3.exception.S3ErrorTable.NO_SUCH_KEY;
 import static org.apache.hadoop.ozone.s3.util.S3Consts.RANGE_HEADER;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.doReturn;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.apache.hadoop.ozone.s3.util.S3Consts.TAG_COUNT_HEADER;
+import static org.apache.hadoop.ozone.s3.util.S3Consts.TAG_HEADER;
 
 /**
  * Test get object.
@@ -69,27 +74,32 @@ public class TestObjectGet {
   public static final String CONTENT_ENCODING1 = "gzip";
   public static final String CONTENT_ENCODING2 = "compress";
 
+  private static final String BUCKET_NAME = "b1";
+  private static final String KEY_NAME = "key1";
+  private static final String KEY_WITH_TAG = "keyWithTag";
   private HttpHeaders headers;
   private ObjectEndpoint rest;
   private OzoneClient client;
+  private ByteArrayInputStream body;
   private ContainerRequestContext context;
 
   @BeforeEach
-  public void init() throws IOException {
+  public void init() throws IOException, OS3Exception {
     //GIVEN
     client = new OzoneClientStub();
-    client.getObjectStore().createS3Bucket("b1");
-    OzoneBucket bucket = client.getObjectStore().getS3Bucket("b1");
-    OzoneOutputStream keyStream =
-        bucket.createKey("key1", CONTENT.getBytes(UTF_8).length);
-    keyStream.write(CONTENT.getBytes(UTF_8));
-    keyStream.close();
+    client.getObjectStore().createS3Bucket(BUCKET_NAME);
 
     rest = new ObjectEndpoint();
     rest.setClient(client);
     rest.setOzoneConfiguration(new OzoneConfiguration());
     headers = Mockito.mock(HttpHeaders.class);
     rest.setHeaders(headers);
+    rest.put(BUCKET_NAME, KEY_NAME, CONTENT.length(),
+        1, null, null);
+    // Create a key with object tags
+    Mockito.when(headers.getHeaderString(TAG_HEADER)).thenReturn("tag1=value1&tag2=value2");
+    rest.put(BUCKET_NAME, KEY_WITH_TAG, CONTENT.length(),
+        1, null, body);
 
     context = Mockito.mock(ContainerRequestContext.class);
     Mockito.when(context.getUriInfo()).thenReturn(Mockito.mock(UriInfo.class));
@@ -105,8 +115,8 @@ public class TestObjectGet {
 
     //THEN
     OzoneInputStream ozoneInputStream =
-        client.getObjectStore().getS3Bucket("b1")
-            .readKey("key1");
+        client.getObjectStore().getS3Bucket(BUCKET_NAME)
+            .readKey(KEY_NAME);
     String keyContent =
         IOUtils.toString(ozoneInputStream, UTF_8);
 
@@ -116,7 +126,28 @@ public class TestObjectGet {
 
     DateTimeFormatter.RFC_1123_DATE_TIME
         .parse(response.getHeaderString("Last-Modified"));
+    assertNull(response.getHeaderString(TAG_COUNT_HEADER));
+  }
 
+  @Test
+  public void getKeyWithTag() throws IOException, OS3Exception {
+    //WHEN
+    Response response = rest.get(BUCKET_NAME, KEY_WITH_TAG, 0, null, 0, null);
+
+    //THEN
+    OzoneInputStream ozoneInputStream =
+        client.getObjectStore().getS3Bucket(BUCKET_NAME)
+            .readKey(KEY_NAME);
+    String keyContent =
+        IOUtils.toString(ozoneInputStream, UTF_8);
+
+    Assertions.assertEquals(CONTENT, keyContent);
+    Assertions.assertEquals("" + keyContent.length(),
+        response.getHeaderString("Content-Length"));
+
+    DateTimeFormatter.RFC_1123_DATE_TIME
+        .parse(response.getHeaderString("Last-Modified"));
+    Assertions.assertEquals("2", response.getHeaderString(TAG_COUNT_HEADER));
   }
 
   @Test
@@ -181,14 +212,18 @@ public class TestObjectGet {
     assertEquals("1", response.getHeaderString("Content-Length"));
     assertEquals(String.format("bytes 0-0/%s", CONTENT.length()),
         response.getHeaderString("Content-Range"));
+    assertNull(response.getHeaderString(TAG_COUNT_HEADER));
 
     Mockito.when(headers.getHeaderString(RANGE_HEADER)).thenReturn("bytes=0-");
+
     response = rest.get("b1", "key1", 0, null, 0, null);
+
     assertEquals(String.valueOf(CONTENT.length()),
         response.getHeaderString("Content-Length"));
     assertEquals(
         String.format("bytes 0-%s/%s", CONTENT.length() - 1, CONTENT.length()),
         response.getHeaderString("Content-Range"));
+    Assertions.assertNull(response.getHeaderString(TAG_COUNT_HEADER));
   }
 
   @Test
@@ -205,6 +240,7 @@ public class TestObjectGet {
     response = rest.get("b1", "key1", 0, null, 0, null);
     assertEquals(response.getStatus(),
         Response.Status.PARTIAL_CONTENT.getStatusCode());
+    Assertions.assertNull(response.getHeaderString(TAG_COUNT_HEADER));
   }
 
   private void setDefaultHeader() {

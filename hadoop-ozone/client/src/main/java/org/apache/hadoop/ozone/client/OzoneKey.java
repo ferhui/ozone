@@ -61,6 +61,7 @@ public class OzoneKey {
 
   private Map<String, String> metadata = new HashMap<>();
 
+  private Map<String, String> tags = new HashMap<>();
   /**
    * Indicator if key is a file.
    */
@@ -89,10 +90,11 @@ public class OzoneKey {
   public OzoneKey(String volumeName, String bucketName,
                   String keyName, long size, long creationTime,
                   long modificationTime, ReplicationConfig replicationConfig,
-                  Map<String, String> metadata, boolean isFile) {
+                  Map<String, String> metadata, boolean isFile, Map<String, String> keyTags) {
     this(volumeName, bucketName, keyName, size, creationTime,
         modificationTime, replicationConfig, isFile);
     this.metadata.putAll(metadata);
+    this.tags.putAll(keyTags);
   }
 
   /**
@@ -149,9 +151,15 @@ public class OzoneKey {
     return modificationTime;
   }
 
+  /**
+   * Returns the metadata of the key.
+   *
+   * @return key metadata
+   */
   public Map<String, String> getMetadata() {
     return metadata;
   }
+
 
   public void setMetadata(Map<String, String> metadata) {
     this.metadata.putAll(metadata);
@@ -187,11 +195,29 @@ public class OzoneKey {
     return isFile;
   }
 
+  /**
+   * Returns the tags of the key.
+   *
+   * @return key tags.
+   */
+  public Map<String, String> getTags() {
+    return tags;
+  }
+
+  /**
+   * Set the tags of the key.
+   *
+   * @param tags key tags.
+   */
+  protected void setTags(Map<String, String> tags) {
+    this.tags.putAll(tags);
+  }
+
   public static OzoneKey fromKeyInfo(OmKeyInfo keyInfo) {
     return new OzoneKey(keyInfo.getVolumeName(), keyInfo.getBucketName(),
         keyInfo.getKeyName(), keyInfo.getDataSize(), keyInfo.getCreationTime(),
         keyInfo.getModificationTime(), keyInfo.getReplicationConfig(),
-        keyInfo.getMetadata(), keyInfo.isFile());
+        keyInfo.getMetadata(), keyInfo.isFile(), keyInfo.getTags());
   }
 
 }

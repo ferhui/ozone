@@ -73,17 +73,24 @@ public class TestS3MultipartUploadCompleteRequest
     customMetadata.put("custom-key1", "custom-value1");
     customMetadata.put("custom-key2", "custom-value2");
 
+    Map<String, String> tags = new HashMap<>();
+    tags.put("tag-key1", "tag-value1");
+    tags.put("tag-key2", "tag-value2");
     String uploadId = checkValidateAndUpdateCacheSuccess(
-        volumeName, bucketName, keyName, customMetadata);
+        volumeName, bucketName, keyName, customMetadata, tags);
     checkDeleteTableCount(volumeName, bucketName, keyName, 0, uploadId);
 
     customMetadata.remove("custom-key1");
     customMetadata.remove("custom-key2");
     customMetadata.put("custom-key3", "custom-value3");
 
+    tags.remove("tag-key1");
+    tags.remove("tag-key2");
+    tags.put("tag-key3", "tag-value3");
+
     // Do it twice to test overwrite
-    uploadId = checkValidateAndUpdateCacheSuccess(volumeName, bucketName,
-        keyName, customMetadata);
+    uploadId = checkValidateAndUpdateCacheSuccess(volumeName, bucketName, keyName,
+        customMetadata, tags);
     // After overwrite, one entry must be in delete table
     checkDeleteTableCount(volumeName, bucketName, keyName, 1, uploadId);
   }
@@ -111,10 +118,10 @@ public class TestS3MultipartUploadCompleteRequest
   }
 
   private String checkValidateAndUpdateCacheSuccess(String volumeName,
-      String bucketName, String keyName, Map<String, String> metadata) throws Exception {
-
+      String bucketName, String keyName, Map<String, String> metadata,
+      Map<String, String> tags) throws Exception {
     OMRequest initiateMPURequest = doPreExecuteInitiateMPU(volumeName,
-        bucketName, keyName, metadata);
+        bucketName, keyName, metadata, tags);
 
     S3InitiateMultipartUploadRequest s3InitiateMultipartUploadRequest =
         getS3InitiateMultipartUploadReq(initiateMPURequest);
@@ -184,6 +191,11 @@ public class TestS3MultipartUploadCompleteRequest
     if (metadata != null) {
       for (Map.Entry<String, String> entry : metadata.entrySet()) {
         Assertions.assertEquals(entry.getValue(), multipartKeyInfo.getMetadata().get(entry.getKey()));
+      }
+    }
+    if (tags != null) {
+      for (Map.Entry<String, String> tagEntry : tags.entrySet()) {
+        Assertions.assertEquals(tagEntry.getValue(), multipartKeyInfo.getTags().get(tagEntry.getKey()));
       }
     }
 

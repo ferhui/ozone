@@ -737,6 +737,12 @@ public abstract class OMKeyRequest extends OMClientRequest {
           keyArgs.getMetadataList()));
 
       dbKeyInfo.setFileEncryptionInfo(encInfo);
+      // Construct a new tags from KeyArgs
+      // Clear the old one when the key is overwritten
+      dbKeyInfo.getTags().clear();
+      dbKeyInfo.getTags().putAll(KeyValueUtil.getFromProtobuf(
+          keyArgs.getTagsList()));
+
       return dbKeyInfo;
     }
 
@@ -777,6 +783,8 @@ public abstract class OMKeyRequest extends OMClientRequest {
                 keyArgs, omBucketInfo, omPathInfo, prefixManager))
             .addAllMetadata(KeyValueUtil.getFromProtobuf(
                     keyArgs.getMetadataList()))
+            .addAllTags(KeyValueUtil.getFromProtobuf(
+                    keyArgs.getTagsList()))
             .setUpdateID(transactionLogIndex)
             .setFile(true);
     if (omPathInfo instanceof OMFileRequest.OMPathInfoWithFSO) {

@@ -252,7 +252,7 @@ public class TestPermissionCheck {
     Mockito.when(objectStore.getS3Volume()).thenReturn(volume);
     Mockito.when(volume.getBucket("bucketName")).thenReturn(bucket);
     doThrow(exception).when(clientProtocol).createKey(
-            anyString(), anyString(), anyString(), anyLong(), any(), any());
+        anyString(), anyString(), anyString(), anyLong(), any(), any(), any(), any());
     ObjectEndpoint objectEndpoint = new ObjectEndpoint();
     objectEndpoint.setClient(client);
     objectEndpoint.setHeaders(headers);
