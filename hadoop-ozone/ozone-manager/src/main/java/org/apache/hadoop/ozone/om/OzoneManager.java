@@ -322,6 +322,7 @@ import static org.apache.hadoop.ozone.om.ratis.OzoneManagerRatisServer.getRaftGr
 import static org.apache.hadoop.ozone.protocol.proto.OzoneManagerInterServiceProtocolProtos.OzoneManagerInterService;
 import static org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.OzoneManagerService;
 import static org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.PrepareStatusResponse.PrepareStatus;
+import static org.apache.hadoop.util.MetricUtil.captureLatencyNs;
 import static org.apache.ozone.graph.PrintableGraph.GraphType.FILE_NAME;
 
 import org.apache.ozone.graph.PrintableGraph;
@@ -3171,6 +3172,36 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
       AUDIT.logReadFailure(buildAuditMessageForFailure(OMAction.LIST_SNAPSHOT,
           auditMap, ex));
       throw ex;
+    }
+  }
+
+  public Map<String, String> getObjectTagging(OmKeyArgs args) throws IOException {
+    long start = Time.monotonicNowNanos();
+    final ResolvedBucket bucket = captureLatencyNs(
+        perfMetrics.getGetObjectTaggingResolveBucketLatencyNs(),
+        () -> resolveBucketLink(args)
+    );
+
+    boolean auditSuccess = true;
+    Map<String, String> auditMap = bucket.audit(args.toAuditMap());
+
+    OmKeyArgs resolvedArgs = bucket.update(args);
+
+    try {
+      metrics.incNumGetObjectTagging();
+      return keyManager.getObjectTagging(resolvedArgs);
+    } catch (Exception ex) {
+      metrics.incNumGetObjectTaggingFails();
+      auditSuccess = false;
+      AUDIT.logReadFailure(buildAuditMessageForFailure(OMAction.GET_OBJECT_TAGGING,
+          auditMap, ex));
+      throw ex;
+    } finally {
+      if (auditSuccess) {
+        AUDIT.logReadSuccess(buildAuditMessageForSuccess(OMAction.GET_OBJECT_TAGGING,
+            auditMap));
+      }
+
     }
   }
 

@@ -1338,4 +1338,63 @@ public interface ClientProtocol {
   void deleteLifecycleConfiguration(String volumeName, String bucketName)
       throws IOException;
 
+  /**
+   * Gets the tags for an existing key under S3 volume.
+   * @param bucketName S3 bucket name.
+   * @param keyName S3 key name.
+   * @return tags for the specified key.
+   * @throws IOException
+   */
+  Map<String, String> getS3ObjectTagging(String bucketName, String keyName) throws IOException;
+
+  /**
+   * Gets the tags for an existing key.
+   * @param volumeName Volume name.
+   * @param bucketName Bucket name.
+   * @param keyName Key name.
+   * @return tags for the specified key.
+   * @throws IOException
+   */
+  Map<String, String> getObjectTagging(String volumeName, String bucketName, String keyName)
+      throws IOException;
+
+  /**
+   * Sets the tags to an existing key under S3 volume.
+   * @param bucketName S3 bucket name.
+   * @param keyName S3 key name.
+   * @param tags Tags to set on the S3 key.
+   * @throws IOException
+   */
+  void putS3ObjectTagging(String bucketName, String keyName,
+                          Map<String, String> tags) throws IOException;
+
+  /**
+   * Sets the tags to an existing key.
+   * @param volumeName Volume name.
+   * @param bucketName Bucket name.
+   * @param keyName Key name.
+   * @param tags Tags to set on the key.
+   * @throws IOException
+   */
+  void putObjectTagging(String volumeName, String bucketName, String keyName,
+                        Map<String, String> tags) throws IOException;
+
+  /**
+   * Removes all the tags from the specified key under S3 volume.
+   * @param bucketName S3 bucket name.
+   * @param keyName S3 key name.
+   * @throws IOException
+   */
+  void deleteS3ObjectTagging(String bucketName, String keyName) throws IOException;
+
+  /**
+   * Removes all the tags from the specified key.
+   * @param volumeName Volume name.
+   * @param bucketName Bucket name.
+   * @param keyName Key name.
+   * @throws IOException
+   */
+  void deleteObjectTagging(String volumeName, String bucketName, String keyName)
+      throws IOException;
+
 }

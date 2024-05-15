@@ -95,11 +95,11 @@ public class TestObjectGet {
     headers = Mockito.mock(HttpHeaders.class);
     rest.setHeaders(headers);
     rest.put(BUCKET_NAME, KEY_NAME, CONTENT.length(),
-        1, null, null);
+        1, null, null, null, body);
     // Create a key with object tags
     Mockito.when(headers.getHeaderString(TAG_HEADER)).thenReturn("tag1=value1&tag2=value2");
     rest.put(BUCKET_NAME, KEY_WITH_TAG, CONTENT.length(),
-        1, null, body);
+        1, null, null, null, body);
 
     context = Mockito.mock(ContainerRequestContext.class);
     Mockito.when(context.getUriInfo()).thenReturn(Mockito.mock(UriInfo.class));
@@ -111,7 +111,7 @@ public class TestObjectGet {
   @Test
   public void get() throws IOException, OS3Exception {
     //WHEN
-    Response response = rest.get("b1", "key1", 0, null, 0, null);
+    Response response = rest.get(BUCKET_NAME, KEY_NAME, 0, null, 0, null, null, null);
 
     //THEN
     OzoneInputStream ozoneInputStream =
@@ -132,7 +132,7 @@ public class TestObjectGet {
   @Test
   public void getKeyWithTag() throws IOException, OS3Exception {
     //WHEN
-    Response response = rest.get(BUCKET_NAME, KEY_WITH_TAG, 0, null, 0, null);
+    Response response = rest.get(BUCKET_NAME, KEY_WITH_TAG, 0, null, 0, null, null, null);
 
     //THEN
     OzoneInputStream ozoneInputStream =
@@ -154,7 +154,7 @@ public class TestObjectGet {
   public void inheritRequestHeader() throws IOException, OS3Exception {
     setDefaultHeader();
 
-    Response response = rest.get("b1", "key1", 0, null, 0, null);
+    Response response = rest.get("b1", "key1", 0, null, 0, null, null, null);
 
     assertEquals(CONTENT_TYPE1,
         response.getHeaderString("Content-Type"));
@@ -187,7 +187,7 @@ public class TestObjectGet {
 
     Mockito.when(context.getUriInfo().getQueryParameters())
         .thenReturn(queryParameter);
-    Response response = rest.get("b1", "key1", 0, null, 0, null);
+    Response response = rest.get("b1", "key1", 0, null, 0, null, null, null);
 
     assertEquals(CONTENT_TYPE2,
         response.getHeaderString("Content-Type"));
@@ -208,7 +208,8 @@ public class TestObjectGet {
     Response response;
     Mockito.when(headers.getHeaderString(RANGE_HEADER)).thenReturn("bytes=0-0");
 
-    response = rest.get("b1", "key1", 0, null, 0, null);
+//    response = rest.get("b1", "key1", 0, null, 0, null, null);
+    response = rest.get(BUCKET_NAME, KEY_NAME, 0, null, 0, null, null, null);
     assertEquals("1", response.getHeaderString("Content-Length"));
     assertEquals(String.format("bytes 0-0/%s", CONTENT.length()),
         response.getHeaderString("Content-Range"));
@@ -216,8 +217,7 @@ public class TestObjectGet {
 
     Mockito.when(headers.getHeaderString(RANGE_HEADER)).thenReturn("bytes=0-");
 
-    response = rest.get("b1", "key1", 0, null, 0, null);
-
+    response = rest.get(BUCKET_NAME, KEY_NAME, 0, null, 0, null, null, null);
     assertEquals(String.valueOf(CONTENT.length()),
         response.getHeaderString("Content-Length"));
     assertEquals(
@@ -229,15 +229,14 @@ public class TestObjectGet {
   @Test
   public void getStatusCode() throws IOException, OS3Exception {
     Response response;
-    response = rest.get("b1", "key1", 0, null, 0, null);
-    assertEquals(response.getStatus(),
-        Response.Status.OK.getStatusCode());
+    response = rest.get("b1", "key1", 0, null, 0, null, null, null);
+    Assertions.assertEquals(response.getStatus(), Response.Status.OK.getStatusCode());
 
     // https://www.rfc-editor.org/rfc/rfc7233#section-4.1
     // The 206 (Partial Content) status code indicates that the server is
     //   successfully fulfilling a range request for the target resource
     Mockito.when(headers.getHeaderString(RANGE_HEADER)).thenReturn("bytes=0-1");
-    response = rest.get("b1", "key1", 0, null, 0, null);
+    response = rest.get("b1", "key1", 0, null, 0, null, null, null);
     assertEquals(response.getStatus(),
         Response.Status.PARTIAL_CONTENT.getStatusCode());
     Assertions.assertNull(response.getHeaderString(TAG_COUNT_HEADER));
@@ -272,7 +271,7 @@ public class TestObjectGet {
 
     // WHEN
     final OS3Exception ex = assertThrows(OS3Exception.class,
-            () -> rest.get(bucketName, keyPath, 0, null, 0, null));
+            () -> rest.get(bucketName, keyPath, 0, null, 0, null, null, null));
 
     // THEN
     assertEquals(NO_SUCH_KEY.getCode(), ex.getCode());

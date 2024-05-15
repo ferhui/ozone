@@ -74,6 +74,10 @@ import org.apache.hadoop.ozone.om.request.s3.tenant.OMTenantCreateRequest;
 import org.apache.hadoop.ozone.om.request.s3.tenant.OMTenantDeleteRequest;
 import org.apache.hadoop.ozone.om.request.s3.tenant.OMTenantRevokeAdminRequest;
 import org.apache.hadoop.ozone.om.request.s3.tenant.OMTenantRevokeUserAccessIdRequest;
+import org.apache.hadoop.ozone.om.request.s3.tagging.S3DeleteObjectTaggingRequest;
+import org.apache.hadoop.ozone.om.request.s3.tagging.S3DeleteObjectTaggingRequestWithFSO;
+import org.apache.hadoop.ozone.om.request.s3.tagging.S3PutObjectTaggingRequest;
+import org.apache.hadoop.ozone.om.request.s3.tagging.S3PutObjectTaggingRequestWithFSO;
 import org.apache.hadoop.ozone.om.request.security.OMCancelDelegationTokenRequest;
 import org.apache.hadoop.ozone.om.request.security.OMGetDelegationTokenRequest;
 import org.apache.hadoop.ozone.om.request.security.OMRenewDelegationTokenRequest;
@@ -335,6 +339,16 @@ public final class OzoneManagerRatisUtils {
       return new OMLifecycleConfigurationCreateRequest(omRequest);
     case DeleteLifecycleConfiguration:
       return new OMLifecycleConfigurationDeleteRequest(omRequest);
+    case PutObjectTagging:
+      keyArgs = omRequest.getPutObjectTaggingRequest().getKeyArgs();
+      volumeName = keyArgs.getVolumeName();
+      bucketName = keyArgs.getBucketName();
+      break;
+    case DeleteObjectTagging:
+      keyArgs = omRequest.getDeleteObjectTaggingRequest().getKeyArgs();
+       volumeName = keyArgs.getVolumeName();
+      bucketName = keyArgs.getBucketName();
+      break;
     default:
       throw new OMException("Unrecognized write command type request "
           + cmdType, OMException.ResultCodes.INVALID_REQUEST);

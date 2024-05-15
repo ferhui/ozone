@@ -287,7 +287,7 @@ public class TestOmMetrics {
     doKeyOps(keyArgs);
 
     MetricsRecordBuilder omMetrics = getMetrics("OMMetrics");
-    assertCounter("NumKeyOps", 7L, omMetrics);
+    assertCounter("NumKeyOps", 10L, omMetrics);
     assertCounter("NumKeyAllocate", 1L, omMetrics);
     assertCounter("NumKeyLookup", 1L, omMetrics);
     assertCounter("NumKeyDeletes", 1L, omMetrics);
@@ -295,6 +295,9 @@ public class TestOmMetrics {
     assertCounter("NumTrashKeyLists", 1L, omMetrics);
     assertCounter("NumKeys", 0L, omMetrics);
     assertCounter("NumInitiateMultipartUploads", 1L, omMetrics);
+    assertCounter("NumGetObjectTagging", 1L, omMetrics);
+    assertCounter("NumPutObjectTagging", 1L, omMetrics);
+    assertCounter("NumDeleteObjectTagging", 1L, omMetrics);
 
     keyArgs = createKeyArgs(volumeName, bucketName,
         new ECReplicationConfig("rs-3-2-1024K"));
@@ -338,6 +341,7 @@ public class TestOmMetrics {
         any(), any(), any(), any(), anyInt());
     Mockito.doThrow(exception).when(mockKm).listTrash(
         any(), any(), any(), any(), anyInt());
+    Mockito.doThrow(exception).when(mockKm).getObjectTagging(any());
     OmMetadataReader omMetadataReader =
         (OmMetadataReader) ozoneManager.getOmMetadataReader().get();
     HddsWhiteboxTestUtils.setInternalState(
@@ -360,6 +364,9 @@ public class TestOmMetrics {
     assertCounter("NumKeyLists", 3L, omMetrics);
     assertCounter("NumTrashKeyLists", 3L, omMetrics);
     assertCounter("NumInitiateMultipartUploads", 3L, omMetrics);
+    assertCounter("NumGetObjectTagging", 2L, omMetrics);
+    assertCounter("NumPutObjectTagging", 2L, omMetrics);
+    assertCounter("NumDeleteObjectTagging", 2L, omMetrics);
 
     assertCounter("NumKeyAllocateFails", 1L, omMetrics);
     assertCounter("NumKeyLookupFails", 1L, omMetrics);
@@ -367,6 +374,9 @@ public class TestOmMetrics {
     assertCounter("NumKeyListFails", 1L, omMetrics);
     assertCounter("NumTrashKeyListFails", 1L, omMetrics);
     assertCounter("NumInitiateMultipartUploadFails", 1L, omMetrics);
+    assertCounter("NumGetObjectTaggingFails", 1L, omMetrics);
+    assertCounter("NumPutObjectTaggingFails", 1L, omMetrics);
+    assertCounter("NumDeleteObjectTaggingFails", 1L, omMetrics);
     assertCounter("NumKeys", 2L, omMetrics);
 
     keyArgs = createKeyArgs(volumeName, bucketName,
@@ -677,6 +687,21 @@ public class TestOmMetrics {
     try {
       ozoneManager.listKeys(keyArgs.getVolumeName(),
                             keyArgs.getBucketName(), null, null, 0);
+    } catch (IOException ignored) {
+    }
+
+    try {
+      writeClient.putObjectTagging(keyArgs);
+    } catch (IOException ignored) {
+    }
+
+    try {
+      writeClient.getObjectTagging(keyArgs);
+    } catch (IOException ignored) {
+    }
+
+    try {
+      writeClient.deleteObjectTagging(keyArgs);
     } catch (IOException ignored) {
     }
 

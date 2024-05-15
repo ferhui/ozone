@@ -275,6 +275,7 @@ public final class OmUtils {
     case GetSnapshotInfo:
     case ListLifecycleConfigurations:
     case InfoLifecycleConfiguration:
+    case GetObjectTagging:
       return true;
     case CreateVolume:
     case SetVolumeProperty:
@@ -330,6 +331,8 @@ public final class OmUtils {
     case UnknownCommand:
     case CreateLifecycleConfiguration:
     case DeleteLifecycleConfiguration:
+    case PutObjectTagging:
+    case DeleteObjectTagging:
       return false;
     case EchoRPC:
       return omRequest.getEchoRPCRequest().getReadOnly();

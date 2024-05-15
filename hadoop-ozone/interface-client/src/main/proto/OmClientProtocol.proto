@@ -151,6 +151,10 @@ enum Type {
   InfoLifecycleConfiguration   = 132;
   DeleteLifecycleConfiguration = 133;
   ListLifecycleConfigurations  = 134;
+
+  PutObjectTagging             = 135;
+  GetObjectTagging             = 136;
+  DeleteObjectTagging          = 137;
 }
 
 enum SafeMode {
@@ -291,6 +295,10 @@ message OMRequest {
   optional InfoLifecycleConfigurationRequest   infoLifecycleConfigurationRequest   = 130;
   optional DeleteLifecycleConfigurationRequest deleteLifecycleConfigurationRequest = 131;
   optional ListLifecycleConfigurationsRequest  listLifecycleConfigurationsRequest  = 132;
+
+  optional GetObjectTaggingRequest getObjectTaggingRequest            = 133;
+  optional PutObjectTaggingRequest putObjectTaggingRequest            = 134;
+  optional DeleteObjectTaggingRequest deleteObjectTaggingRequest      = 135;
 }
 
 message OMResponse {
@@ -418,6 +426,10 @@ message OMResponse {
   optional InfoLifecycleConfigurationResponse   infoLifecycleConfigurationResponse   = 133;
   optional DeleteLifecycleConfigurationResponse deleteLifecycleConfigurationResponse = 134;
   optional ListLifecycleConfigurationsResponse  listLifecycleConfigurationsResponse  = 135;
+
+  optional GetObjectTaggingResponse getObjectTaggingResponse                    = 136;
+  optional PutObjectTaggingResponse putObjectTaggingResponse                    = 137;
+  optional DeleteObjectTaggingResponse deleteObjectTaggingResponse              = 138;
 }
 
 enum Status {
@@ -2205,6 +2217,30 @@ message ListLifecycleConfigurationsRequest {
 
 message ListLifecycleConfigurationsResponse {
   repeated LifecycleConfiguration lifecycleConfiguration = 1;
+}
+
+message PutObjectTaggingRequest {
+  required KeyArgs keyArgs = 1;
+}
+
+message PutObjectTaggingResponse {
+
+}
+
+message GetObjectTaggingRequest {
+  required KeyArgs keyArgs = 1;
+}
+
+message GetObjectTaggingResponse {
+  repeated hadoop.hdds.KeyValue tags = 1;
+}
+
+message DeleteObjectTaggingRequest {
+  required KeyArgs keyArgs = 1;
+}
+
+message DeleteObjectTaggingResponse {
+
 }
 
 /**

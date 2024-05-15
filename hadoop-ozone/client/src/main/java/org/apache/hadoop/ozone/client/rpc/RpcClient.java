@@ -2635,4 +2635,66 @@ public class RpcClient implements ClientProtocol {
     verifyBucketName(bucketName);
     ozoneManagerClient.deleteLifecycleConfiguration(volumeName, bucketName);
   }
+
+  @Override
+  public Map<String, String> getS3ObjectTagging(String bucketName,
+      String keyName) throws IOException {
+    return getObjectTagging(OzoneConfigKeys.OZONE_S3_VOLUME_NAME_DEFAULT, bucketName, keyName);
+  }
+
+  @Override
+  public Map<String, String> getObjectTagging(String volumeName, String bucketName, String keyName)
+      throws IOException {
+    verifyVolumeName(volumeName);
+    verifyBucketName(bucketName);
+    Preconditions.checkNotNull(keyName);
+    OmKeyArgs keyArgs = new OmKeyArgs.Builder()
+        .setVolumeName(volumeName)
+        .setBucketName(bucketName)
+        .setKeyName(keyName)
+        .build();
+    return ozoneManagerClient.getObjectTagging(keyArgs);
+  }
+
+  @Override
+  public void putS3ObjectTagging(String bucketName, String keyName,
+      Map<String, String> tags) throws IOException {
+    putObjectTagging(OzoneConfigKeys.OZONE_S3_VOLUME_NAME_DEFAULT, bucketName,
+        keyName, tags);
+  }
+
+  @Override
+  public void putObjectTagging(String volumeName, String bucketName,
+      String keyName, Map<String, String> tags) throws IOException {
+    verifyVolumeName(volumeName);
+    verifyBucketName(bucketName);
+    Preconditions.checkNotNull(keyName);
+    OmKeyArgs keyArgs = new OmKeyArgs.Builder()
+        .setVolumeName(volumeName)
+        .setBucketName(bucketName)
+        .setKeyName(keyName)
+        .addAllTags(tags)
+        .build();
+    ozoneManagerClient.putObjectTagging(keyArgs);
+  }
+
+  @Override
+  public void deleteS3ObjectTagging(String bucketName, String keyName)
+      throws IOException {
+    deleteObjectTagging(OzoneConfigKeys.OZONE_S3_VOLUME_NAME_DEFAULT, bucketName, keyName);
+  }
+
+  @Override
+  public void deleteObjectTagging(String volumeName, String bucketName,
+      String keyName) throws IOException {
+    verifyVolumeName(volumeName);
+    verifyBucketName(bucketName);
+    Preconditions.checkNotNull(keyName);
+    OmKeyArgs keyArgs = new OmKeyArgs.Builder()
+        .setVolumeName(volumeName)
+        .setBucketName(bucketName)
+        .setKeyName(keyName)
+        .build();
+    ozoneManagerClient.deleteObjectTagging(keyArgs);
+  }
 }

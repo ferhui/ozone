@@ -141,6 +141,7 @@ import static org.apache.hadoop.hdds.StringUtils.string2Bytes;
 import static org.apache.hadoop.hdds.client.ReplicationFactor.ONE;
 import static org.apache.hadoop.hdds.client.ReplicationFactor.THREE;
 import static org.apache.hadoop.hdds.client.ReplicationType.RATIS;
+import static org.apache.hadoop.hdds.client.ReplicationType.STAND_ALONE;
 import static org.apache.hadoop.ozone.OmUtils.MAX_TRXN_ID;
 import static org.apache.hadoop.ozone.OzoneAcl.AclScope.ACCESS;
 import static org.apache.hadoop.ozone.OzoneAcl.AclScope.DEFAULT;
@@ -171,6 +172,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.slf4j.event.Level.DEBUG;
 
 import org.apache.ozone.test.tag.Unhealthy;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
@@ -4461,5 +4463,126 @@ public abstract class TestOzoneRpcClientAbstract {
     assertEquals(10, volABucketASnapshotACount);
     assertFalse(snapshotIter.hasNext());
 
+  }
+
+  @Test
+  public void testPutObjectTagging() throws Exception {
+    String volumeName = UUID.randomUUID().toString();
+    String bucketName = UUID.randomUUID().toString();
+
+    String value = "sample value";
+    store.createVolume(volumeName);
+    OzoneVolume volume = store.getVolume(volumeName);
+    volume.createBucket(bucketName);
+    OzoneBucket bucket = volume.getBucket(bucketName);
+
+    String keyName = UUID.randomUUID().toString();
+
+    OzoneOutputStream out = bucket.createKey(keyName,
+        value.getBytes(UTF_8).length, STAND_ALONE,
+        ONE, new HashMap<>());
+    out.write(value.getBytes(UTF_8));
+    out.close();
+
+    OzoneKey key = bucket.getKey(keyName);
+    Assertions.assertTrue(key.getTags().isEmpty());
+
+    Map<String, String> tags = new HashMap<>();
+    tags.put("tag-key-1", "tag-value-1");
+    tags.put("tag-key-2", "tag-value-2");
+
+    bucket.putObjectTagging(keyName, tags);
+
+    OzoneKey updatedKey = bucket.getKey(keyName);
+    Assertions.assertEquals(tags.size(), updatedKey.getTags().size());
+    Assertions.assertEquals(key.getModificationTime(), updatedKey.getModificationTime());
+    for (Map.Entry<String, String> tag: tags.entrySet()) {
+      String tagValue = updatedKey.getTags().get(tag.getKey());
+      Assertions.assertNotNull(tagValue);
+      Assertions.assertEquals(tag.getValue(), tagValue);
+    }
+
+    // Do another putObjectTagging, it should override the previous one
+    Map<String, String> secondTags = new HashMap<>();
+    secondTags.put("tag-key-3", "tag-value-3");
+
+    bucket.putObjectTagging(keyName, secondTags);
+
+    updatedKey = bucket.getKey(keyName);
+    Assertions.assertEquals(secondTags.size(), updatedKey.getTags().size());
+    for (Map.Entry<String, String> tag: secondTags.entrySet()) {
+      String tagValue = updatedKey.getTags().get(tag.getKey());
+      Assertions.assertNotNull(tagValue);
+      Assertions.assertEquals(tag.getValue(), tagValue);
+    }
+  }
+
+  @Test
+  public void testDeleteObjectTagging() throws Exception {
+    String volumeName = UUID.randomUUID().toString();
+    String bucketName = UUID.randomUUID().toString();
+
+    String value = "sample value";
+    store.createVolume(volumeName);
+    OzoneVolume volume = store.getVolume(volumeName);
+    volume.createBucket(bucketName);
+    OzoneBucket bucket = volume.getBucket(bucketName);
+
+    String keyName = UUID.randomUUID().toString();
+
+    Map<String, String> tags = new HashMap<>();
+    tags.put("tag-key-1", "tag-value-1");
+    tags.put("tag-key-2", "tag-value-2");
+
+    OzoneOutputStream out = bucket.createKey(keyName,
+        value.getBytes(UTF_8).length, STAND_ALONE,
+        ONE, new HashMap<>(), tags);
+    out.write(value.getBytes(UTF_8));
+    out.close();
+
+    OzoneKey key = bucket.getKey(keyName);
+    Assertions.assertFalse(key.getTags().isEmpty());
+
+    bucket.deleteObjectTagging(keyName);
+
+    OzoneKey updatedKey = bucket.getKey(keyName);
+    Assertions.assertEquals(0, updatedKey.getTags().size());
+    Assertions.assertEquals(key.getModificationTime(), updatedKey.getModificationTime());
+  }
+
+  @Test
+  public void testGetObjectTagging() throws Exception {
+    String volumeName = UUID.randomUUID().toString();
+    String bucketName = UUID.randomUUID().toString();
+
+    String value = "sample value";
+    store.createVolume(volumeName);
+    OzoneVolume volume = store.getVolume(volumeName);
+    volume.createBucket(bucketName);
+    OzoneBucket bucket = volume.getBucket(bucketName);
+
+    String keyName = UUID.randomUUID().toString();
+
+    Map<String, String> tags = new HashMap<>();
+    tags.put("tag-key-1", "tag-value-1");
+    tags.put("tag-key-2", "tag-value-2");
+
+    OzoneOutputStream out = bucket.createKey(keyName,
+        value.getBytes(UTF_8).length, STAND_ALONE,
+        ONE, new HashMap<>(), tags);
+    out.write(value.getBytes(UTF_8));
+    out.close();
+
+    OzoneKey key = bucket.getKey(keyName);
+    Assertions.assertEquals(tags.size(), key.getTags().size());
+
+    Map<String, String> tagsRetrieved = bucket.getObjectTagging(keyName);
+
+    Assertions.assertEquals(tags.size(), tagsRetrieved.size());
+    for (Map.Entry<String, String> tag: tags.entrySet()) {
+      String tagValue = tagsRetrieved.get(tag.getKey());
+      Assertions.assertNotNull(tagValue);
+      Assertions.assertEquals(tag.getValue(), tagValue);
+    }
   }
 }

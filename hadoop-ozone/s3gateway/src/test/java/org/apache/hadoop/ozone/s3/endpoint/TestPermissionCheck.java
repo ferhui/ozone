@@ -38,12 +38,14 @@ import javax.ws.rs.core.HttpHeaders;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static java.net.HttpURLConnection.HTTP_FORBIDDEN;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -243,7 +245,7 @@ public class TestPermissionCheck {
     objectEndpoint.setOzoneConfiguration(conf);
 
     OS3Exception e = assertThrows(OS3Exception.class, () -> objectEndpoint.get(
-        "bucketName", "keyPath", 0, null, 1000, "marker"));
+        "bucketName", "keyPath", 0, null, 1000, "marker", null, null));
     assertEquals(HTTP_FORBIDDEN, e.getHttpCode());
   }
 
@@ -259,7 +261,7 @@ public class TestPermissionCheck {
     objectEndpoint.setOzoneConfiguration(conf);
 
     OS3Exception e = assertThrows(OS3Exception.class, () -> objectEndpoint.put(
-        "bucketName", "keyPath", 1024, 0, null,
+        "bucketName", "keyPath", 1024, 0, null, null, null,
         new ByteArrayInputStream(new byte[]{})));
     assertEquals(HTTP_FORBIDDEN, e.getHttpCode());
   }
@@ -275,7 +277,7 @@ public class TestPermissionCheck {
     objectEndpoint.setOzoneConfiguration(conf);
 
     OS3Exception e = assertThrows(OS3Exception.class, () ->
-        objectEndpoint.delete("bucketName", "keyPath", null));
+        objectEndpoint.delete("bucketName", "keyPath", null, null, null));
     assertEquals(HTTP_FORBIDDEN, e.getHttpCode());
   }
 
@@ -291,5 +293,53 @@ public class TestPermissionCheck {
     OS3Exception e = assertThrows(OS3Exception.class, () ->
         objectEndpoint.initializeMultipartUpload("bucketName", "keyPath"));
     assertEquals(HTTP_FORBIDDEN, e.getHttpCode());
+  }
+
+  @Test
+  public void testObjectTagging() throws Exception {
+    Mockito.when(objectStore.getVolume(anyString())).thenReturn(volume);
+    Mockito.when(objectStore.getS3Bucket("bucketName")).thenReturn(bucket);
+    Mockito.when(clientProtocol.getS3ObjectTagging(anyString(), anyString())).thenThrow(exception);
+    doThrow(exception).when(clientProtocol).putS3ObjectTagging(anyString(), anyString(), anyMap());
+    doThrow(exception).when(clientProtocol).deleteS3ObjectTagging(anyString(), anyString());
+
+    ObjectEndpoint objectEndpoint = new ObjectEndpoint();
+    objectEndpoint.setClient(client);
+
+    String xml =
+        "<Tagging xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "   <TagSet>" +
+            "      <Tag>" +
+            "         <Key>tag1</Key>" +
+            "         <Value>val1</Value>" +
+            "      </Tag>" +
+            "   </TagSet>" +
+            "</Tagging>";
+
+    InputStream tagInput = new ByteArrayInputStream(xml.getBytes());
+
+    try {
+      objectEndpoint.put("bucketName", "keyPath", 0, 1,
+          null, "", null, tagInput);
+      fail("Should fail");
+    } catch (Exception e) {
+      assertTrue(e instanceof OS3Exception);
+      assertEquals(HTTP_FORBIDDEN, ((OS3Exception)e).getHttpCode());
+    }
+
+    try {
+      objectEndpoint.delete("bucketName", "keyPath", "", "", null);
+    } catch (Exception e) {
+      assertTrue(e instanceof OS3Exception);
+      assertEquals(HTTP_FORBIDDEN, ((OS3Exception)e).getHttpCode());
+    }
+
+    try {
+      objectEndpoint.get("bucketName", "keyPath", 0, null, 0, null,
+          null, null);
+    } catch (Exception e) {
+      assertTrue(e instanceof OS3Exception);
+      assertEquals(HTTP_FORBIDDEN, ((OS3Exception)e).getHttpCode());
+    }
   }
 }

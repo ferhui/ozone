@@ -759,32 +759,6 @@ public class BucketEndpoint extends EndpointBase {
     response.addKey(keyMetadata);
   }
 
-  private void verifyBucketOwner(String bucketName, HttpHeaders httpHeaders)
-      throws OS3Exception {
-    if (httpHeaders != null) {
-      String expectedBucketOwner = httpHeaders.getHeaderString(
-          "x-amz-expected-bucket-owner");
-
-      if (expectedBucketOwner != null && !expectedBucketOwner.isEmpty()) {
-        try {
-          OzoneBucket bucket = getBucket(bucketName);
-          if (!bucket.getOwner().equals(expectedBucketOwner)) {
-            LOG.debug("Bucket: " + bucketName + ", ExpectedBucketOwner: " +
-                expectedBucketOwner + ", ActualBucketOwner: " +
-                bucket.getOwner());
-            throw S3ErrorTable.newError(S3ErrorTable.ACCESS_DENIED, bucketName);
-          }
-        } catch (OS3Exception ex) {
-          LOG.error("Error in put lifecycle request for bucket: {}", bucketName,
-              ex);
-          throw ex;
-        } catch (Exception ex) {
-          throw S3ErrorTable.newError(S3ErrorTable.ACCESS_DENIED, bucketName);
-        }
-      }
-    }
-  }
-
   public Response putBucketLifecycleConfiguration(String bucketName,
       HttpHeaders httpHeaders, InputStream body)
       throws IOException, OS3Exception {

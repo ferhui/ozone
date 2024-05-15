@@ -29,6 +29,7 @@ import org.apache.hadoop.hdds.protocol.StorageType;
 import org.apache.hadoop.io.Text;
 import org.apache.hadoop.ozone.OzoneAcl;
 import org.apache.hadoop.ozone.client.io.OzoneDataStreamOutput;
+import org.apache.hadoop.ozone.OzoneConfigKeys;
 import org.apache.hadoop.ozone.client.io.OzoneInputStream;
 import org.apache.hadoop.ozone.client.io.OzoneOutputStream;
 import org.apache.hadoop.ozone.client.protocol.ClientProtocol;
@@ -796,5 +797,37 @@ public class ClientProtocolStub implements ClientProtocol {
   public void deleteLifecycleConfiguration(String volumeName, String bucketName)
       throws IOException {
 
+  }
+
+  @Override
+  public Map<String, String> getS3ObjectTagging(String bucketName, String keyName) throws IOException {
+    return getObjectTagging(OzoneConfigKeys.OZONE_S3_VOLUME_NAME_DEFAULT, bucketName, keyName);
+  }
+
+  @Override
+  public Map<String, String> getObjectTagging(String volumeName, String bucketName, String keyName) throws IOException {
+    return getBucket(volumeName, bucketName).getObjectTagging(keyName);
+  }
+
+  @Override
+  public void putS3ObjectTagging(String bucketName, String keyName,
+      Map<String, String> tags) throws IOException {
+    putObjectTagging(OzoneConfigKeys.OZONE_S3_VOLUME_NAME_DEFAULT, bucketName, keyName, tags);
+  }
+
+  @Override
+  public void putObjectTagging(String volumeName, String bucketName, String keyName,
+                               Map<String, String> tags) throws IOException {
+    getBucket(volumeName, bucketName).putObjectTagging(keyName, tags);
+  }
+
+  @Override
+  public void deleteS3ObjectTagging(String bucketName, String keyName) throws IOException {
+    deleteObjectTagging(OzoneConfigKeys.OZONE_S3_VOLUME_NAME_DEFAULT, bucketName, keyName);
+  }
+
+  @Override
+  public void deleteObjectTagging(String volumeName, String bucketName, String keyName) throws IOException {
+    getBucket(volumeName, bucketName).deleteObjectTagging(keyName);
   }
 }

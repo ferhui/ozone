@@ -612,10 +612,23 @@ public final class OMRequestTestUtils {
    * Create OmKeyInfo for LEGACY/OBS bucket.
    */
   @SuppressWarnings("parameterNumber")
-  private static OmKeyInfo createOmKeyInfo(String volumeName, String bucketName,
+  public static OmKeyInfo createOmKeyInfo(String volumeName, String bucketName,
       String keyName, HddsProtos.ReplicationType replicationType,
       HddsProtos.ReplicationFactor replicationFactor, long objectID,
       long creationTime, long version, boolean isMultipartKey) {
+    return createOmKeyInfo(volumeName, bucketName, keyName, replicationType, replicationFactor, objectID,
+        creationTime, version, isMultipartKey, Collections.emptyMap(), Collections.emptyMap());
+  }
+
+  /**
+   * Create OmKeyInfo for OBS/LEGACY bucket.
+   */
+  @SuppressWarnings("parameterNumber")
+  public static OmKeyInfo createOmKeyInfo(String volumeName, String bucketName,
+                                           String keyName, HddsProtos.ReplicationType replicationType,
+                                           HddsProtos.ReplicationFactor replicationFactor, long objectID,
+                                           long creationTime, long version, boolean isMultipartKey,
+                                           Map<String, String> metadata, Map<String, String> tags) {
     return new OmKeyInfo.Builder()
         .setVolumeName(volumeName)
         .setBucketName(bucketName)
@@ -632,6 +645,8 @@ public final class OMRequestTestUtils {
                 .fromProtoTypeAndFactor(replicationType, replicationFactor))
         .setObjectID(objectID)
         .setUpdateID(objectID)
+        .addAllMetadata(metadata)
+        .addAllTags(tags)
         .build();
   }
 
@@ -1463,8 +1478,9 @@ public final class OMRequestTestUtils {
       HddsProtos.ReplicationFactor replicationFactor, long objectID,
       long parentID, long trxnLogIndex, long creationTime) {
     return createOmKeyInfo(volumeName, bucketName, keyName,
-      replicationType, replicationFactor, objectID,
-      parentID, trxnLogIndex, creationTime, 0L, false);
+        replicationType, replicationFactor, objectID,
+        parentID, trxnLogIndex, creationTime, 0L, false,
+        Collections.emptyMap(), Collections.emptyMap());
   }
 
   /**
@@ -1478,7 +1494,8 @@ public final class OMRequestTestUtils {
       boolean isMultipartKey) {
     return createOmKeyInfo(volumeName, bucketName, keyName,
         replicationType, replicationFactor, objectID,
-        parentID, trxnLogIndex, creationTime, 0L, isMultipartKey);
+        parentID, trxnLogIndex, creationTime, 0L, isMultipartKey,
+        Collections.emptyMap(), Collections.emptyMap());
   }
 
   /**
@@ -1491,18 +1508,18 @@ public final class OMRequestTestUtils {
       long parentID, long trxnLogIndex, long creationTime, long version) {
     return createOmKeyInfo(volumeName, bucketName, keyName, replicationType,
         replicationFactor, objectID, parentID, trxnLogIndex, creationTime,
-        version, false);
+        version, false, Collections.emptyMap(), Collections.emptyMap());
   }
 
   /**
    * Create OmKeyInfo for FSO bucket.
    */
   @SuppressWarnings("parameterNumber")
-  private static OmKeyInfo createOmKeyInfo(String volumeName, String bucketName,
+  public static OmKeyInfo createOmKeyInfo(String volumeName, String bucketName,
       String keyName, HddsProtos.ReplicationType replicationType,
       HddsProtos.ReplicationFactor replicationFactor, long objectID,
       long parentID, long trxnLogIndex, long creationTime, long version,
-      boolean isMultipartKey) {
+      boolean isMultipartKey, Map<String, String> metadata, Map<String, String> tags) {
     String fileName = OzoneFSUtils.getFileName(keyName);
     return new OmKeyInfo.Builder()
             .setVolumeName(volumeName)
@@ -1520,6 +1537,8 @@ public final class OMRequestTestUtils {
             .setUpdateID(trxnLogIndex)
             .setParentObjectID(parentID)
             .setFileName(fileName)
+            .addAllMetadata(metadata)
+            .addAllTags(tags)
             .build();
   }
 

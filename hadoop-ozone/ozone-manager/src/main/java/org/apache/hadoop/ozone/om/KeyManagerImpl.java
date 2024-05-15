@@ -676,6 +676,17 @@ public class KeyManagerImpl implements KeyManager {
   }
 
   @Override
+  public Map<String, String> getObjectTagging(OmKeyArgs args) throws IOException {
+    Preconditions.checkNotNull(args);
+
+    OmKeyInfo value = captureLatencyNs(metrics.getLookupReadKeyInfoLatencyNs(),
+        () -> readKeyInfo(args,
+            getBucketLayout(metadataManager, args.getVolumeName(), args.getBucketName())));
+
+    return value.getTags();
+  }
+
+  @Override
   public OMMetadataManager getMetadataManager() {
     return metadataManager;
   }

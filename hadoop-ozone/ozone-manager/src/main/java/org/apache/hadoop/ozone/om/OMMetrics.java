@@ -103,6 +103,10 @@ public class OMMetrics implements OmMetadataReaderMetrics {
   private @Metric MutableCounterLong numSetTime;
   private @Metric MutableCounterLong numGetKeyInfo;
 
+  private @Metric MutableCounterLong numGetObjectTagging;
+  private @Metric MutableCounterLong numPutObjectTagging;
+  private @Metric MutableCounterLong numDeleteObjectTagging;
+
   // Failure Metrics
   private @Metric MutableCounterLong numVolumeCreateFails;
   private @Metric MutableCounterLong numVolumeUpdateFails;
@@ -188,6 +192,9 @@ public class OMMetrics implements OmMetadataReaderMetrics {
 
   // Metrics for total amount of data written
   private @Metric MutableCounterLong totalDataCommitted;
+  private @Metric MutableCounterLong numGetObjectTaggingFails;
+  private @Metric MutableCounterLong numPutObjectTaggingFails;
+  private @Metric MutableCounterLong numDeleteObjectTaggingFails;
 
   // Metrics for total number of volumes, buckets and keys
 
@@ -912,6 +919,33 @@ public class OMMetrics implements OmMetadataReaderMetrics {
   @Override
   public void incNumGetKeyInfoFails() {
     getNumGetKeyInfoFails.incr();
+  }
+
+  public void incNumGetObjectTagging() {
+    numGetObjectTagging.incr();
+    numKeyOps.incr();
+  }
+
+  public void incNumGetObjectTaggingFails() {
+    numGetObjectTaggingFails.incr();
+  }
+
+  public void incNumPutObjectTagging() {
+    numPutObjectTagging.incr();
+    numKeyOps.incr();
+  }
+
+  public void incNumPutObjectTaggingFails() {
+    numPutObjectTaggingFails.incr();
+  }
+
+  public void incNumDeleteObjectTagging() {
+    numDeleteObjectTagging.incr();
+    numKeyOps.incr();
+  }
+
+  public void incNumDeleteObjectTaggingFails() {
+    numDeleteObjectTaggingFails.incr();
   }
 
   @VisibleForTesting

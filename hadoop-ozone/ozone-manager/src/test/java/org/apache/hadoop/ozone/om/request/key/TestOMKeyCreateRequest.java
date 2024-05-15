@@ -663,7 +663,8 @@ public class TestOMKeyCreateRequest extends TestOMKeyRequest {
     return createKeyRequest(isMultipartKey, partNumber, keyName, Collections.emptyMap(), Collections.emptyMap());
   }
 
-  private OMRequest createKeyRequest(boolean isMultipartKey, int partNumber, String keyName, Map<String, String> metadata) {
+  private OMRequest createKeyRequest(boolean isMultipartKey, int partNumber, String keyName,
+                                     Map<String, String> metadata) {
     return createKeyRequest(isMultipartKey, partNumber, keyName, metadata, Collections.emptyMap());
   }
 
