@@ -166,7 +166,7 @@ public class OmLCRule {
    */
   public static class Builder {
     private String id = "";
-    private String prefix = "";
+    private String prefix;
     private boolean enabled;
     // current expiration
     private OmLCExpiration expiration;
@@ -195,6 +195,10 @@ public class OmLCRule {
     public Builder setFilter(OmLCFilter lcFilter) {
       this.filter = lcFilter;
       return this;
+    }
+
+    public OmLCFilter getFilter() {
+      return filter;
     }
 
     public OmLCRule build() {

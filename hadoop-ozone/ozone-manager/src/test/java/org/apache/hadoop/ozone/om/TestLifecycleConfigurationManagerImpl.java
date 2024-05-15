@@ -19,6 +19,8 @@
 package org.apache.hadoop.ozone.om;
 
 import com.google.common.base.Optional;
+import com.google.common.collect.ImmutableMap;
+import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.hadoop.hdds.conf.OzoneConfiguration;
 import org.apache.hadoop.hdds.server.ServerUtils;
@@ -31,6 +33,7 @@ import org.apache.hadoop.ozone.om.helpers.OmLCRule;
 import org.apache.hadoop.ozone.om.helpers.OmLCFilter;
 import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 import org.apache.hadoop.ozone.om.request.OMRequestTestUtils;
+import org.apache.hadoop.ozone.om.helpers.OmLifecycleRuleAndOperator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,6 +47,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -105,6 +109,48 @@ public class TestLifecycleConfigurationManagerImpl {
 
   private OmLCRule createLCRule(String id, boolean isEnabled, String prefix,
       String filterPrefix, String expireDate, int expireDays) {
+    OmLCRule.Builder builder = getBaseOmLcRuleBuilder(id, isEnabled, prefix, expireDate, expireDays);
+
+    if (StringUtils.isNotBlank(filterPrefix)) {
+      builder.setFilter(new OmLCFilter.Builder()
+          .setPrefix(filterPrefix)
+          .build());
+    }
+
+    return builder.build();
+  }
+
+  private OmLifecycleRuleAndOperator createLCROmAndOperator(
+      String prefix, Map<String, String> tags) {
+    OmLifecycleRuleAndOperator.Builder builder = new OmLifecycleRuleAndOperator.Builder();
+    builder.setTags(tags).setPrefix(prefix);
+    return builder.build();
+  }
+
+  private OmLCFilter createLCFilter(String prefix, Pair<String, String> tag,
+      OmLifecycleRuleAndOperator andOperator) {
+    OmLCFilter.Builder builder = new OmLCFilter.Builder();
+    builder.setPrefix(prefix);
+    if (tag != null) {
+      builder.setTag(tag.getKey(), tag.getValue());
+    }
+    builder.setAndOperator(andOperator);
+    return builder.build();
+  }
+
+  private OmLCRule createLCRule(String id, boolean isEnabled, String prefix, String expireDate,
+      int expireDays, OmLCFilter omLCFilter) {
+    OmLCRule.Builder builder = getBaseOmLcRuleBuilder(id, isEnabled, prefix, expireDate, expireDays);
+
+    if (omLCFilter != null) {
+      builder.setFilter(omLCFilter);
+    }
+
+    return builder.build();
+  }
+
+  private OmLCRule.Builder getBaseOmLcRuleBuilder(String id, boolean isEnabled, String prefix,
+      String expireDate, int expireDays) {
     OmLCRule.Builder builder = new OmLCRule.Builder()
         .setEnabled(isEnabled)
         .setPrefix(prefix);
@@ -113,20 +159,13 @@ public class TestLifecycleConfigurationManagerImpl {
       builder.setId(id);
     }
 
-    if (StringUtils.isNotBlank(filterPrefix)) {
-      builder.setFilter(new OmLCFilter.Builder()
-          .setPrefix(filterPrefix)
-          .build());
-    }
-
     if (expireDays > 0 || StringUtils.isNotBlank(expireDate)) {
       builder.setExpiration(new OmLCExpiration.Builder()
           .setDays(expireDays)
           .setDate(expireDate)
           .build());
     }
-
-    return builder.build();
+    return builder;
   }
 
   @Test
@@ -329,6 +368,47 @@ public class TestLifecycleConfigurationManagerImpl {
         lifecycleConfiguration.getOwner(), "Expected different owner name");
     assertEquals(bucketName,
         lifecycleConfiguration.getBucket(), "Expected bucket: " + bucketName);
+  }
+
+  @Test
+  public void testCreatePrefixMultiTagsLifecycleConfiguration()
+      throws Exception {
+    String bucketName = "testbucket";
+    OmMetadataManagerImpl metaMgr = createBucket(bucketName);
+    // Create Lifecycle
+    List<OmLCRule> rules = new ArrayList<>();
+    Map<String, String> tags = ImmutableMap.of("key1", "value1", "key2", "value2");
+    String prefix = "key-prefix";
+    OmLifecycleRuleAndOperator andOperator = createLCROmAndOperator("key-prefix", tags);
+    OmLCFilter omLCFilter = createLCFilter(null, null, andOperator);
+    rules.add(createLCRule("", true, null, "", 30, omLCFilter));
+    // Put to OM
+    OmLifecycleConfiguration lcc = createLifecycleConfiguration(
+        bucketName, OWNER_NAME, rules);
+    LifecycleConfigurationManager lccm = new LifecycleConfigurationManagerImpl(
+        metaMgr);
+    addLifecycleConfigurationToDB(lcc, lccm, metaMgr);
+    // Get Lifecycle
+    OmLifecycleConfiguration lcc1 =
+        lccm.getLifecycleConfiguration(VOLUME_NAME, bucketName);
+    assertNotNull(lcc1);
+    assertEquals("Expected different owner name", OWNER_NAME,
+        lcc1.getOwner());
+    assertEquals("Expected bucket: " + bucketName, bucketName,
+        lcc1.getBucket());
+    // Check Rule
+    assertNotNull(lcc1.getRules());
+    assertNotNull(lcc1.getRules().get(0));
+    assertNull(lcc1.getRules().get(0).getPrefix());
+    // Check Filter
+    OmLCFilter omLCFilter1 = lcc1.getRules().get(0).getFilter();
+    assertNotNull(omLCFilter1);
+    assertNull(omLCFilter1.getTag());
+    assertNull(omLCFilter1.getPrefix());
+    // Check AndOperator
+    assertNotNull(omLCFilter1.getAndOperator());
+    assertEquals(tags, omLCFilter1.getAndOperator().getTags());
+    assertEquals(prefix, omLCFilter1.getAndOperator().getPrefix());
   }
 
   @Test

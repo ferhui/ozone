@@ -131,6 +131,7 @@ public class BucketEndpoint extends EndpointBase {
 
     try {
       if (lifecycleMarker != null) {
+        s3GAction = S3GAction.GET_BUCKET_LIFECYCLE;
         if (!isLifecycleConfigurationEnabled()) {
           throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
         }
@@ -309,6 +310,7 @@ public class BucketEndpoint extends EndpointBase {
 
     try {
       if (lifecycleMarker != null) {
+        s3GAction = S3GAction.PUT_BUCKET_LIFECYCLE;
         if (!isLifecycleConfigurationEnabled()) {
           throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
         }
@@ -424,6 +426,7 @@ public class BucketEndpoint extends EndpointBase {
 
     try {
       if (lifecycleMarker != null) {
+        s3GAction = S3GAction.DELETE_BUCKET_LIFECYCLE;
         if (!isLifecycleConfigurationEnabled()) {
           throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
         }

@@ -29,11 +29,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import javax.ws.rs.core.HttpHeaders;
-import javax.ws.rs.core.Response;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static java.net.HttpURLConnection.*;
 import static org.apache.hadoop.ozone.s3.exception.S3ErrorTable.ACCESS_DENIED;
@@ -87,7 +87,7 @@ public class TestLifecycleConfigurationPut {
   public void testLifecycleConfigurationFailWithNonExistentBucket()
       throws Exception {
     try {
-      bucketEndpoint.put("nonexistentbucket", null, "", null, getBody(true));
+      bucketEndpoint.put("nonexistentbucket", null, "", null, onePrefix(true));
       fail();
     } catch (OS3Exception ex) {
       assertEquals(HTTP_NOT_FOUND, ex.getHttpCode());
@@ -97,12 +97,24 @@ public class TestLifecycleConfigurationPut {
 
   @Test
   public void testCreateInvalidLifecycleConfiguration() throws Exception {
+    testInvalidLifecycleConfiguration(() -> onePrefix(false), HTTP_BAD_REQUEST, INVALID_REQUEST.getCode());
+    testInvalidLifecycleConfiguration(this::usePrefixTagWithoutAndOperator, HTTP_BAD_REQUEST, MALFORMED_XML.getCode());
+    testInvalidLifecycleConfiguration(this::usePrefixAndOperatorCoExistInFilter, HTTP_BAD_REQUEST, MALFORMED_XML.getCode());
+    testInvalidLifecycleConfiguration(this::usePrefixFilterCoExist, HTTP_BAD_REQUEST, MALFORMED_XML.getCode());
+    testInvalidLifecycleConfiguration(this::useAndOperatorOnlyOnePrefix, HTTP_BAD_REQUEST, MALFORMED_XML.getCode());
+    testInvalidLifecycleConfiguration(this::useAndOperatorOnlyOneTag, HTTP_BAD_REQUEST, MALFORMED_XML.getCode());
+    testInvalidLifecycleConfiguration(this::useEmptyAndOperator, HTTP_BAD_REQUEST, MALFORMED_XML.getCode());
+    testInvalidLifecycleConfiguration(this::useDuplicateTagInAndOperator, HTTP_BAD_REQUEST, INVALID_REQUEST.getCode());
+  }
+
+  private void testInvalidLifecycleConfiguration(Supplier<InputStream> inputStream,
+      int expectedHttpCode, String expectedErrorCode) throws Exception {
     try {
-      bucketEndpoint.put("bucket1", null, "", null, getBody(false));
-      fail();
+      bucketEndpoint.put("bucket1", null, "", null, inputStream.get());
+      fail("Expected an OS3Exception to be thrown");
     } catch (OS3Exception ex) {
-      assertEquals(HTTP_BAD_REQUEST, ex.getHttpCode());
-      assertEquals(INVALID_REQUEST.getCode(), ex.getCode());
+      assertEquals(expectedHttpCode, ex.getHttpCode());
+      assertEquals(expectedErrorCode, ex.getCode());
     }
   }
 
@@ -130,8 +142,18 @@ public class TestLifecycleConfigurationPut {
 
   @Test
   public void testCreateValidLifecycleConfiguration() throws Exception {
-    Response r = bucketEndpoint.put("bucket1", null, "", null, getBody(true));
-    assertEquals(HTTP_OK, r.getStatus());
+    assertEquals(HTTP_OK, bucketEndpoint.put(
+        "bucket1", null, "", null, onePrefix(true)).getStatus());
+    assertEquals(HTTP_OK, bucketEndpoint.put(
+        "bucket1", null, "", null, emptyPrefix()).getStatus());
+    assertEquals(HTTP_OK, bucketEndpoint.put(
+        "bucket1", null, "", null, oneTag()).getStatus());
+    assertEquals(HTTP_OK, bucketEndpoint.put(
+        "bucket1", null, "", null, twoTagsInAndOperator()).getStatus());
+    assertEquals(HTTP_OK, bucketEndpoint.put(
+        "bucket1", null, "", null, onePrefixTwoTagsInAndOperator()).getStatus());
+    assertEquals(HTTP_OK, bucketEndpoint.put(
+        "bucket1", null, "", null, onePrefixTwoTags()).getStatus());
   }
 
   @Test
@@ -143,7 +165,7 @@ public class TestLifecycleConfigurationPut {
         .thenReturn("anotheruser");
 
     try {
-      bucketEndpoint.put("bucket1", null, "", httpHeaders, getBody(true));
+      bucketEndpoint.put("bucket1", null, "", httpHeaders, onePrefix(true));
       fail();
     } catch (OS3Exception ex) {
       assertEquals(HTTP_FORBIDDEN, ex.getHttpCode());
@@ -151,7 +173,7 @@ public class TestLifecycleConfigurationPut {
     }
   }
 
-  private static InputStream getBody(boolean isValid) {
+  private static InputStream onePrefix(boolean isValid) {
     String xml = ("<LifecycleConfiguration xmlns=\"http://s3.amazonaws" +
         ".com/doc/2006-03-01/\">" +
         "<Rule>" +
@@ -168,4 +190,287 @@ public class TestLifecycleConfigurationPut {
 
     return new ByteArrayInputStream(xml.getBytes());
   }
+
+  private static InputStream twoTagsInAndOperator() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <And>" +
+            "                 <Tag>" +
+            "                     <Key>key1</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "                 <Tag>" +
+            "                     <Key>key2</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "             </And>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private static InputStream onePrefixTwoTagsInAndOperator() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <And>" +
+            "                 <Prefix></Prefix>" +
+            "                 <Tag>" +
+            "                     <Key>key1</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "                 <Tag>" +
+            "                     <Key>key2</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "             </And>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private static InputStream onePrefixTwoTags() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <And>" +
+            "                 <Prefix>key-prefix</Prefix>" +
+            "                 <Tag>" +
+            "                     <Key>key1</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "                 <Tag>" +
+            "                     <Key>key2</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "             </And>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private static InputStream emptyPrefix() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <Prefix></Prefix>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private static InputStream oneTag() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <Tag>" +
+            "                 <Key>key1</Key>" +
+            "                 <Value>value1</Value>" +
+            "             </Tag>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private InputStream usePrefixTagWithoutAndOperator() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <Prefix>key-prefix</Prefix>" +
+            "             <Tag>" +
+            "                 <Key>key2</Key>" +
+            "                 <Value>value1</Value>" +
+            "             </Tag>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private InputStream usePrefixAndOperatorCoExistInFilter() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <Prefix>key-prefix</Prefix>" +
+            "             <And>" +
+            "                 <Tag>" +
+            "                     <Key>key2</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "             </And>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private InputStream useAndOperatorOnlyOnePrefix() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <And>" +
+            "                 <Prefix>key-prefix</Prefix>" +
+            "             </And>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private InputStream useAndOperatorOnlyOneTag() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <And>" +
+            "                 <Tag>" +
+            "                     <Key>key2</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "             </And>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private InputStream useEmptyAndOperator() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <And>" +
+            "             </And>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private InputStream usePrefixFilterCoExist() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Prefix>key-prefix</Prefix>" +
+            "         <Filter>" +
+            "             <Tag>" +
+            "                 <Key>key1</Key>" +
+            "                 <Value>value1</Value>" +
+            "             </Tag>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+  private InputStream useDuplicateTagInAndOperator() {
+    String xml =
+        "<LifecycleConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">" +
+            "     <Rule>" +
+            "         <Expiration>" +
+            "             <Date>2044-01-19T00:00:00+00:00</Date>" +
+            "         </Expiration>" +
+            "         <ID>12334</ID>" +
+            "         <Filter>" +
+            "             <And>" +
+            "                 <Prefix>key-prefix</Prefix>" +
+            "                 <Tag>" +
+            "                     <Key>key1</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "                 <Tag>" +
+            "                     <Key>key1</Key>" +
+            "                     <Value>value1</Value>" +
+            "                 </Tag>" +
+            "             </And>" +
+            "         </Filter>" +
+            "         <Status>Enabled</Status>" +
+            "     </Rule>" +
+            "</LifecycleConfiguration>";
+
+    return new ByteArrayInputStream(xml.getBytes());
+  }
+
+
+
 }

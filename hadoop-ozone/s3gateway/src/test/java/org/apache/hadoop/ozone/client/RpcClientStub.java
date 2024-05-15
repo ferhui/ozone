@@ -106,8 +106,13 @@ public class RpcClientStub extends RpcClient {
             r.getExpiration().getDays(), r.getExpiration().getDate());
       }
       if (r.getFilter() != null) {
+        OzoneLifecycleConfiguration.LifecycleAndOperator andOperator = null;
+        if (r.getFilter().getAndOperator() != null) {
+          andOperator = new OzoneLifecycleConfiguration.LifecycleAndOperator(r.getFilter().getAndOperator()
+              .getTags(), r.getFilter().getAndOperator().getPrefix());
+        }
         f = new OzoneLifecycleConfiguration.OzoneLCFilter(
-            r.getFilter().getPrefix());
+            r.getFilter().getPrefix(), r.getFilter().getTag(), andOperator);
       }
 
       rules.add(new OzoneLifecycleConfiguration.OzoneLCRule(r.getId(),

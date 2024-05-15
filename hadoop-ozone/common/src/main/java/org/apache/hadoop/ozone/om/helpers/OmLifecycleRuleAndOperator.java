@@ -1,0 +1,72 @@
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * <p>
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * <p>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.apache.hadoop.ozone.om.helpers;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * A class that encapsulates lifecycleRule andOperator.
+ */
+public final class OmLifecycleRuleAndOperator {
+  private final Map<String, String> tags;
+  private final String prefix;
+
+  private OmLifecycleRuleAndOperator(Map<String, String> tags, String prefix) {
+    this.tags = tags;
+    this.prefix = prefix;
+  }
+
+  public Map<String, String> getTags() {
+    return tags;
+  }
+
+  public String getPrefix() {
+    return prefix;
+  }
+
+  /**
+   * The builder for the OmLifecycleRuleAndOperator class.
+   */
+  public static class Builder {
+    private Map<String, String> tags = new HashMap<>();
+    private String prefix;
+
+    public Builder setPrefix(String lcPrefix) {
+      this.prefix = lcPrefix;
+      return this;
+    }
+
+    public Builder addTag(String key, String value) {
+      this.tags.put(key, value);
+      return this;
+    }
+
+    public Builder setTags(Map<String, String> lcTags) {
+      if (lcTags != null) {
+        this.tags = new HashMap<>(lcTags);
+      }
+      return this;
+    }
+
+    public OmLifecycleRuleAndOperator build() {
+      return new OmLifecycleRuleAndOperator(this.tags, this.prefix);
+    }
+  }
+}

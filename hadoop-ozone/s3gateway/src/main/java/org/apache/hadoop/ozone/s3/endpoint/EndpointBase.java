@@ -19,6 +19,7 @@ package org.apache.hadoop.ozone.s3.endpoint;
 
 import javax.annotation.PostConstruct;
 import javax.inject.Inject;
+import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MultivaluedMap;
 import javax.ws.rs.core.Response;
@@ -385,6 +386,14 @@ public abstract class EndpointBase implements Auditor {
       throw ex;
     } catch (DateTimeParseException ex) {
       throw S3ErrorTable.newError(S3ErrorTable.INVALID_REQUEST, bucketName);
+    } catch (WebApplicationException ex) {
+      OS3Exception exception = S3ErrorTable.newError(S3ErrorTable.MALFORMED_XML, bucketName);
+      exception.setErrorMessage(exception.getErrorMessage() + ". " + ex.getMessage());
+      throw exception;
+    } catch (IllegalArgumentException ex) {
+      OS3Exception exception = S3ErrorTable.newError(S3ErrorTable.INVALID_REQUEST, bucketName);
+      exception.setErrorMessage(ex.getMessage());
+      throw exception;
     } catch (Exception e) {
       throw e;
     }

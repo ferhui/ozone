@@ -17,11 +17,13 @@
  */
 package org.apache.hadoop.ozone.client;
 
+import org.apache.commons.lang3.tuple.Pair;
 import org.apache.hadoop.ozone.om.helpers.OmLCRule;
 import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * A class that encapsulates OzoneLifecycleConfiguration.
@@ -64,17 +66,52 @@ public class OzoneLifecycleConfiguration {
   }
 
   /**
-   * A class that encapsulates OzoneLCFilter.
+   * A class that encapsulates {@link org.apache.hadoop.ozone.om.helpers.OmLifecycleRuleAndOperator}.
    */
-  public static class OzoneLCFilter {
+  public static final class LifecycleAndOperator {
+    private final Map<String, String> tags;
     private final String prefix;
 
-    public OzoneLCFilter(String prefix) {
+    public LifecycleAndOperator(Map<String, String> tags, String prefix) {
+      this.tags = tags;
       this.prefix = prefix;
+    }
+
+    public Map<String, String> getTags() {
+      return tags;
     }
 
     public String getPrefix() {
       return prefix;
+    }
+
+  }
+
+  /**
+   * A class that encapsulates OzoneLCFilter.
+   */
+  public static final class OzoneLCFilter {
+    private final String prefix;
+    private final Pair<String, String> tag;
+    private final LifecycleAndOperator andOperator;
+
+    public OzoneLCFilter(String prefix, Pair<String, String> tag,
+        LifecycleAndOperator andOperator) {
+      this.prefix = prefix;
+      this.tag = tag;
+      this.andOperator = andOperator;
+    }
+
+    public String getPrefix() {
+      return prefix;
+    }
+
+    public Pair<String, String> getTag() {
+      return tag;
+    }
+
+    public LifecycleAndOperator getAndOperator() {
+      return andOperator;
     }
   }
 
@@ -153,8 +190,13 @@ public class OzoneLifecycleConfiguration {
 
       OzoneLifecycleConfiguration.OzoneLCFilter f = null;
       if (r.getFilter() != null) {
+        LifecycleAndOperator andOperator = null;
+        if (r.getFilter().getAndOperator() != null) {
+          andOperator = new LifecycleAndOperator(r.getFilter().getAndOperator().getTags(),
+              r.getFilter().getAndOperator().getPrefix());
+        }
         f = new OzoneLifecycleConfiguration.OzoneLCFilter(r.getFilter()
-            .getPrefix());
+            .getPrefix(), r.getFilter().getTag(), andOperator);
       }
 
       rules.add(new OzoneLifecycleConfiguration.OzoneLCRule(r.getId(),
