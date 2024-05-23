@@ -4,6 +4,8 @@ import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmLCExpiration;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Utility methods will be used in different test classes.
@@ -17,11 +19,16 @@ public final class RetentionTestUtils {
     return getKey("", modificationTime);
   }
 
-  static OmKeyInfo getKey(String keyName, long modificationTime) {
+  static OmKeyInfo getKey(String keyName, long modificationTime, Map<String, String> tags) {
     return new OmKeyInfo.Builder()
         .setKeyName(keyName)
+        .addAllTags(tags)
         .setModificationTime(modificationTime)
         .build();
+  }
+
+  static OmKeyInfo getKey(String keyName, long modificationTime) {
+    return getKey(keyName, modificationTime, new HashMap<>());
   }
 
   static LCOpCurrentExpiration getExpirationAction(int days, String date) {
@@ -52,6 +59,10 @@ public final class RetentionTestUtils {
 
     public int getDeletedKeysCount() {
       return deletedKeysCount;
+    }
+
+    public void reset() {
+      deletedKeysCount = 0;
     }
   }
 }

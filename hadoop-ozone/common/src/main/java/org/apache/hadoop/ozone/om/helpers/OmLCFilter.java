@@ -22,6 +22,7 @@ import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.Lifecyc
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleFilterTag;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleRuleAndOperator;
 
+import javax.annotation.Nullable;
 import java.util.stream.Collectors;
 
 /**
@@ -45,10 +46,12 @@ public final class OmLCFilter {
     this.tag = tag;
   }
 
+  @Nullable
   public String getPrefix() {
     return prefix;
   }
 
+  @Nullable
   public Pair<String, String> getTag() {
     return tag;
   }
@@ -123,8 +126,9 @@ public final class OmLCFilter {
     private Pair<String, String> tag = null;
     private OmLifecycleRuleAndOperator andOperator = null;
 
-    public void setAndOperator(OmLifecycleRuleAndOperator andOperator) {
-      this.andOperator = andOperator;
+    public Builder setAndOperator(OmLifecycleRuleAndOperator andOp) {
+      this.andOperator = andOp;
+      return this;
     }
 
     public Builder setPrefix(String lcPrefix) {

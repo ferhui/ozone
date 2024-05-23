@@ -18,6 +18,8 @@
 
 package org.apache.hadoop.ozone.om.helpers;
 
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -33,10 +35,12 @@ public final class OmLifecycleRuleAndOperator {
     this.prefix = prefix;
   }
 
+  @Nonnull
   public Map<String, String> getTags() {
     return tags;
   }
 
+  @Nullable
   public String getPrefix() {
     return prefix;
   }

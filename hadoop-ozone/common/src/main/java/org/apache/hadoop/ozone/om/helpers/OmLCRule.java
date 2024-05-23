@@ -32,6 +32,8 @@ public class OmLCRule {
   private String id;
   private String prefix;
   private boolean enabled;
+  private boolean isPrefixEnable;
+  private boolean isTagEnable;
   // TODO: Implement other rule specifications (non-current-expiration,
   //  multipart-expiration,
   //  delete-marker-expiration).
@@ -52,6 +54,19 @@ public class OmLCRule {
 
     if (StringUtils.isEmpty(this.id)) {
       this.id = RandomStringUtils.randomAlphanumeric(LC_ID_LENGTH);
+    }
+
+    OmLifecycleRuleAndOperator andOperator = filter != null ? filter.getAndOperator() : null;
+
+    if (prefix != null ||
+        (filter != null && filter.getPrefix() != null) ||
+        (andOperator != null && andOperator.getPrefix() != null)) {
+      isPrefixEnable = true;
+    }
+
+    if ((filter != null && filter.getTag() != null) ||
+        (andOperator != null && !andOperator.getTags().isEmpty())) {
+      isTagEnable = true;
     }
   }
 
@@ -89,6 +104,14 @@ public class OmLCRule {
 
   public OmLCFilter getFilter() {
     return filter;
+  }
+
+  public boolean isPrefixEnable() {
+    return isPrefixEnable;
+  }
+
+  public boolean isTagEnable() {
+    return isTagEnable;
   }
 
   public void setFilter(OmLCFilter filter) {
