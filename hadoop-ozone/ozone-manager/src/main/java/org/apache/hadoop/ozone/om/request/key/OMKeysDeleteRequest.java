@@ -90,6 +90,8 @@ public class OMKeysDeleteRequest extends OMKeyRequest {
         deleteKeyRequest.getDeleteKeys();
 
     List<String> deleteKeys = new ArrayList<>(deleteKeyArgs.getKeysList());
+    boolean retentionDeletion = deleteKeyRequest.hasRetentionDeletion() ?
+        deleteKeyRequest.getRetentionDeletion() : false;
 
     Exception exception = null;
     OMClientResponse omClientResponse = null;
@@ -97,7 +99,6 @@ public class OMKeysDeleteRequest extends OMKeyRequest {
     Map<String, ErrorInfo> keyToError = new HashMap<>();
 
     OMMetrics omMetrics = ozoneManager.getMetrics();
-    omMetrics.incNumKeyDeletes();
     String volumeName = deleteKeyArgs.getVolumeName();
     String bucketName = deleteKeyArgs.getBucketName();
     Map<String, String> auditMap = new LinkedHashMap<>();
@@ -221,23 +222,35 @@ public class OMKeysDeleteRequest extends OMKeyRequest {
     }
 
     addDeletedKeys(auditMap, deleteKeys, unDeletedKeys.getKeysList());
+    auditMap.put("retentionDeletion", String.valueOf(retentionDeletion));
+    auditLog(auditLogger, buildAuditMessage(DELETE_KEYS, auditMap, exception,
+        userInfo));
 
-    auditLog(auditLogger,
-        buildAuditMessage(DELETE_KEYS, auditMap, exception, userInfo));
 
     switch (result) {
     case SUCCESS:
+      if (retentionDeletion) {
+        omMetrics.incNumKeyRetentionDeletes(deleteKeys.size());
+        omMetrics.incNumKeyRetentionDeleteFails(unDeletedKeys.getKeysList().size());
+      } else {
+        omMetrics.incNumKeyDeletes(deleteKeys.size());
+        omMetrics.incNumKeyDeleteFails(unDeletedKeys.getKeysList().size());
+      }
       omMetrics.decNumKeys(deleteKeys.size());
       if (LOG.isDebugEnabled()) {
-        LOG.debug("Keys delete success. Volume:{}, Bucket:{}, Keys:{}",
-            volumeName, bucketName, auditMap.get(DELETED_KEYS_LIST));
+        LOG.debug("Keys delete success. Volume:{}, Bucket:{}, Keys:{}, Retention Deletion:{}",
+            volumeName, bucketName, auditMap.get(DELETED_KEYS_LIST), retentionDeletion);
       }
       break;
     case FAILURE:
-      omMetrics.incNumKeyDeleteFails();
+      if (retentionDeletion) {
+        omMetrics.incNumKeyRetentionDeleteFails(unDeletedKeys.getKeysList().size());
+      } else {
+        omMetrics.incNumKeyDeleteFails(unDeletedKeys.getKeysList().size());
+      }
       if (LOG.isDebugEnabled()) {
-        LOG.debug("Keys delete failed. Volume:{}, Bucket:{}, DeletedKeys:{}, "
-                + "UnDeletedKeys:{}", volumeName, bucketName,
+        LOG.debug("Keys delete failed. Volume:{}, Bucket:{}, Retention Deletion:{}, DeletedKeys:{}, " +
+                "UnDeletedKeys:{}", volumeName, bucketName, retentionDeletion,
             auditMap.get(DELETED_KEYS_LIST), auditMap.get(UNDELETED_KEYS_LIST),
             exception);
       }

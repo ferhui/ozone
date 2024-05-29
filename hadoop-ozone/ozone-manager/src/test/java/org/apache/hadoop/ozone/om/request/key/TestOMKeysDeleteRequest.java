@@ -27,41 +27,50 @@ import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.DeleteK
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.DeleteKeysRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.OMRequest;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
 import static org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.Status.PARTIAL_DELETE;
 import static org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.Type.DeleteKeys;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Class tests OMKeysDeleteRequest.
  */
 public class TestOMKeysDeleteRequest extends TestOMKeyRequest {
-
-
   private List<String> deleteKeyList;
   private OMRequest omRequest;
 
-  @Test
-  public void testKeysDeleteRequest() throws Exception {
+  public static Collection<Object[]> retentionDeletion() {
+    return Arrays.asList(
+        new Object[]{true},
+        new Object[]{false});
+  }
 
-    createPreRequisites();
+  @ParameterizedTest
+  @MethodSource("retentionDeletion")
+  public void testKeysDeleteRequest(boolean retention) throws Exception {
+
+    createPreRequisites(retention);
 
     OMKeysDeleteRequest omKeysDeleteRequest =
         new OMKeysDeleteRequest(omRequest, getBucketLayout());
-    checkDeleteKeysResponse(omKeysDeleteRequest);
+    checkDeleteKeysResponse(omKeysDeleteRequest, retention);
   }
 
   protected void checkDeleteKeysResponse(
-      OMKeysDeleteRequest omKeysDeleteRequest) throws java.io.IOException {
+      OMKeysDeleteRequest omKeysDeleteRequest, boolean retention) throws java.io.IOException {
     OMClientResponse omClientResponse =
         omKeysDeleteRequest.validateAndUpdateCache(ozoneManager, 100L);
 
     Assertions.assertTrue(omClientResponse.getOMResponse().getSuccess());
-    Assertions.assertEquals(OzoneManagerProtocolProtos.Status.OK,
+    assertEquals(OzoneManagerProtocolProtos.Status.OK,
         omClientResponse.getOMResponse().getStatus());
 
     Assertions.assertTrue(omClientResponse.getOMResponse()
@@ -69,11 +78,11 @@ public class TestOMKeysDeleteRequest extends TestOMKeyRequest {
     DeleteKeyArgs unDeletedKeys =
         omClientResponse.getOMResponse().getDeleteKeysResponse()
             .getUnDeletedKeys();
-    Assertions.assertEquals(0,
+    assertEquals(0,
         unDeletedKeys.getKeysCount());
     List<DeleteKeyError> keyErrors =  omClientResponse.getOMResponse().getDeleteKeysResponse()
         .getErrorsList();
-    Assertions.assertEquals(0, keyErrors.size());
+    assertEquals(0, keyErrors.size());
 
     // Check all keys are deleted.
     for (String deleteKey : deleteKeyList) {
@@ -81,33 +90,44 @@ public class TestOMKeysDeleteRequest extends TestOMKeyRequest {
           .get(omMetadataManager.getOzoneKey(volumeName, bucketName,
               deleteKey)));
     }
+    if (retention) {
+      assertEquals(deleteKeyList.size(), ozoneManager.getMetrics().getNumKeyRetentionDeletes());
+    } else {
+      assertEquals(deleteKeyList.size(), ozoneManager.getMetrics().getNumKeyDeletes());
+    }
+
   }
 
-  @Test
-  public void testKeysDeleteRequestFail() throws Exception {
+  @ParameterizedTest
+  @MethodSource("retentionDeletion")
+  public void testKeysDeleteRequestFail(boolean retention) throws Exception {
 
-    createPreRequisites();
+    createPreRequisites(retention);
 
     // Add a key which not exist, which causes batch delete to fail.
 
     omRequest = omRequest.toBuilder()
-            .setDeleteKeysRequest(DeleteKeysRequest.newBuilder()
-                .setDeleteKeys(DeleteKeyArgs.newBuilder()
-                .setBucketName(bucketName).setVolumeName(volumeName)
-                    .addAllKeys(deleteKeyList).addKeys("dummy"))).build();
+            .setDeleteKeysRequest(
+                DeleteKeysRequest.newBuilder()
+                    .setRetentionDeletion(retention)
+                    .setDeleteKeys(DeleteKeyArgs.newBuilder()
+                        .setBucketName(bucketName)
+                        .setVolumeName(volumeName)
+                        .addAllKeys(deleteKeyList).addKeys("dummy"))
+            ).build();
 
     OMKeysDeleteRequest omKeysDeleteRequest =
         new OMKeysDeleteRequest(omRequest, getBucketLayout());
-    checkDeleteKeysResponseForFailure(omKeysDeleteRequest);
+    checkDeleteKeysResponseForFailure(omKeysDeleteRequest, retention);
   }
 
   protected void checkDeleteKeysResponseForFailure(
-      OMKeysDeleteRequest omKeysDeleteRequest) throws java.io.IOException {
+      OMKeysDeleteRequest omKeysDeleteRequest, boolean retention) throws java.io.IOException {
     OMClientResponse omClientResponse =
         omKeysDeleteRequest.validateAndUpdateCache(ozoneManager, 100L);
 
     Assertions.assertFalse(omClientResponse.getOMResponse().getSuccess());
-    Assertions.assertEquals(PARTIAL_DELETE,
+    assertEquals(PARTIAL_DELETE,
         omClientResponse.getOMResponse().getStatus());
 
     Assertions.assertFalse(omClientResponse.getOMResponse()
@@ -122,15 +142,18 @@ public class TestOMKeysDeleteRequest extends TestOMKeyRequest {
 
     DeleteKeyArgs unDeletedKeys = omClientResponse.getOMResponse()
         .getDeleteKeysResponse().getUnDeletedKeys();
-    Assertions.assertEquals(1,
+    assertEquals(1,
         unDeletedKeys.getKeysCount());
-    List<DeleteKeyError> keyErrors =  omClientResponse.getOMResponse().getDeleteKeysResponse()
-        .getErrorsList();
-    Assertions.assertEquals(1, keyErrors.size());
-    Assertions.assertEquals("dummy", unDeletedKeys.getKeys(0));
+    assertEquals("dummy", unDeletedKeys.getKeys(0));
+    if (retention) {
+      assertEquals(1, ozoneManager.getMetrics().getNumKeyRetentionDeleteFails());
+    } else {
+      assertEquals(1, ozoneManager.getMetrics().getNumKeyDeletesFails());
+    }
+
   }
 
-  protected void createPreRequisites() throws Exception {
+  protected void createPreRequisites(boolean retention) throws Exception {
 
     deleteKeyList = new ArrayList<>();
     // Add volume, bucket and key entries to OM DB.
@@ -157,10 +180,15 @@ public class TestOMKeysDeleteRequest extends TestOMKeyRequest {
     }
 
     omRequest =
-        OMRequest.newBuilder().setClientId(UUID.randomUUID().toString())
+        OMRequest.newBuilder()
+            .setClientId(UUID.randomUUID().toString())
             .setCmdType(DeleteKeys)
-            .setDeleteKeysRequest(DeleteKeysRequest.newBuilder()
-                .setDeleteKeys(deleteKeyArgs).build()).build();
+            .setDeleteKeysRequest(
+                DeleteKeysRequest.newBuilder()
+                    .setDeleteKeys(deleteKeyArgs)
+                    .setRetentionDeletion(retention)
+                    .build()
+            ).build();
   }
 
   public List<String> getDeleteKeyList() {

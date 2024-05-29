@@ -24,6 +24,8 @@ import org.apache.hadoop.ozone.om.request.OMRequestTestUtils;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos;
 import org.apache.hadoop.util.Time;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
 import java.util.UUID;
@@ -36,21 +38,23 @@ import static org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.
 public class TestOMKeysDeleteRequestWithFSO extends TestOMKeysDeleteRequest {
 
   @Override
-  @Test
-  public void testKeysDeleteRequest() throws Exception {
+  @ParameterizedTest
+  @MethodSource("retentionDeletion")
+  public void testKeysDeleteRequest(boolean retention) throws Exception {
 
-    createPreRequisites();
+    createPreRequisites(retention);
     OmKeysDeleteRequestWithFSO omKeysDeleteRequest =
         new OmKeysDeleteRequestWithFSO(getOmRequest(),
             getBucketLayout());
-    checkDeleteKeysResponse(omKeysDeleteRequest);
+    checkDeleteKeysResponse(omKeysDeleteRequest, retention);
 
   }
 
   @Override
-  @Test
-  public void testKeysDeleteRequestFail() throws Exception {
-    createPreRequisites();
+  @ParameterizedTest
+  @MethodSource("retentionDeletion")
+  public void testKeysDeleteRequestFail(boolean retention) throws Exception {
+    createPreRequisites(retention);
     setOmRequest(getOmRequest().toBuilder().setDeleteKeysRequest(
         OzoneManagerProtocolProtos.DeleteKeysRequest.newBuilder().setDeleteKeys(
             OzoneManagerProtocolProtos.DeleteKeyArgs.newBuilder()
@@ -60,11 +64,11 @@ public class TestOMKeysDeleteRequestWithFSO extends TestOMKeysDeleteRequest {
     OmKeysDeleteRequestWithFSO omKeysDeleteRequest =
         new OmKeysDeleteRequestWithFSO(getOmRequest(),
             getBucketLayout());
-    checkDeleteKeysResponseForFailure(omKeysDeleteRequest);
+    checkDeleteKeysResponseForFailure(omKeysDeleteRequest, retention);
   }
 
   @Override
-  protected void createPreRequisites() throws Exception {
+  protected void createPreRequisites(boolean retention) throws Exception {
     setDeleteKeyList(new ArrayList<>());
     // Add volume, bucket and key entries to OM DB.
     OMRequestTestUtils

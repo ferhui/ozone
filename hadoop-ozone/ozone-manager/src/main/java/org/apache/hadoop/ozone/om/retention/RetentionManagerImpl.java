@@ -150,7 +150,7 @@ public class RetentionManagerImpl implements RetentionManager {
     String keyPath = keyToPath(key);
     OFSPath path = new OFSPath(keyPath, ozoneConfiguration);
     OzoneManagerProtocolProtos.OMRequest omRequest =
-        getDeleteKeysRequest(path);
+        getRetentionDeleteKeysRequest(path);
     try {
       submitRequest(omRequest);
     } catch (Throwable e) {
@@ -212,7 +212,7 @@ public class RetentionManagerImpl implements RetentionManager {
    * @param keyPath path of the key to be deleted
    * @return OzoneManagerProtocolProtos.OMRequest
    */
-  private OzoneManagerProtocolProtos.OMRequest getDeleteKeysRequest(
+  private OzoneManagerProtocolProtos.OMRequest getRetentionDeleteKeysRequest(
       OFSPath keyPath) {
     String volumeName = keyPath.getVolumeName();
     String bucketName = keyPath.getBucketName();
@@ -227,6 +227,7 @@ public class RetentionManagerImpl implements RetentionManager {
     OzoneManagerProtocolProtos.DeleteKeysRequest deleteKeysRequest =
         OzoneManagerProtocolProtos.DeleteKeysRequest.newBuilder()
             .setDeleteKeys(deleteKeyArgs)
+            .setRetentionDeletion(true)
             .build();
     OzoneManagerProtocolProtos.OMRequest omRequest =
         null;
