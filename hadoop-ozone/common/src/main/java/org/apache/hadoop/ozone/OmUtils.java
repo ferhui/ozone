@@ -276,6 +276,7 @@ public final class OmUtils {
     case ListLifecycleConfigurations:
     case InfoLifecycleConfiguration:
     case GetObjectTagging:
+    case GetRetentionManagerStatus:
       return true;
     case CreateVolume:
     case SetVolumeProperty:

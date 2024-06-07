@@ -18,6 +18,7 @@
 
 package org.apache.hadoop.ozone.om.retention;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.google.protobuf.RpcController;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.hdds.conf.OzoneConfiguration;
@@ -30,6 +31,7 @@ import org.apache.hadoop.ozone.om.helpers.OMRatisHelper;
 import org.apache.hadoop.ozone.om.ratis.utils.OzoneManagerRatisUtils;
 import org.apache.hadoop.ozone.om.request.OMClientRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetRetentionManagerStatusResponse;
 import org.apache.hadoop.security.UserGroupInformation;
 import org.apache.hadoop.util.Time;
 import org.apache.ratis.protocol.ClientId;
@@ -41,9 +43,11 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -65,19 +69,79 @@ public class RetentionManagerImpl implements RetentionManager {
       LoggerFactory.getLogger(RetentionManagerImpl.class);
 
   private final AtomicLong runCount = new AtomicLong(0);
-
+  private LifecycleMetrics metrics;
   private int iteratorMaxEntries;
   private OzoneConfiguration ozoneConfiguration;
 
   private OzoneManager om;
-
   private Thread retentionService;
 
+  private volatile boolean enabled;
+  private final Status status;
+
+  private static final class Status {
+    private volatile long lastRunStartTime = -1;
+    private volatile long lastRunEndTime = -1;
+    private volatile long nextRunStartTime = -1;
+    private volatile long currentRunStartTime = -1;
+    private volatile boolean running = false;
+
+    Status() {
+      this.lastRunStartTime = -1;
+      this.lastRunEndTime = -1;
+      this.nextRunStartTime = -1;
+      this.currentRunStartTime = -1;
+      this.running = false;
+    }
+
+    public long getLastRunStartTime() {
+      return lastRunStartTime;
+    }
+
+    public long getLastRunEndTime() {
+      return lastRunEndTime;
+    }
+
+    public long getNextRunStartTime() {
+      return nextRunStartTime;
+    }
+
+    public long getCurrentRunStartTime() {
+      return currentRunStartTime;
+    }
+
+    public boolean isRunning() {
+      return running;
+    }
+
+    public synchronized void setLastRunStartTime(long lastRunStartTime) {
+      this.lastRunStartTime = lastRunStartTime;
+    }
+
+    public synchronized void setLastRunEndTime(long lastRunEndTime) {
+      this.lastRunEndTime = lastRunEndTime;
+    }
+
+    public synchronized void setNextRunStartTime(long nextRunStartTime) {
+      this.nextRunStartTime = nextRunStartTime;
+    }
+
+    public synchronized void setCurrentRunStartTime(long currentRunStartTime) {
+      this.currentRunStartTime = currentRunStartTime;
+    }
+
+    public synchronized void setRunning(boolean running) {
+      this.running = running;
+    }
+  }
+
   public RetentionManagerImpl(OzoneConfiguration conf, OzoneManager om) {
+    this.status = new Status();
     init(conf, om);
   }
 
   public RetentionManagerImpl() {
+    this.status = new Status();
     iteratorMaxEntries = OZONE_RETENTION_MANAGER_ITERATOR_MAX_ENTRIES_DEFAULT;
   }
 
@@ -102,7 +166,7 @@ public class RetentionManagerImpl implements RetentionManager {
       return;
     }
 
-    while (iterator.hasNext()) {
+    while (iterator.hasNext() && isEnabled()) {
       OmKeyInfo keyInfo = iterator.next();
 
       for (OmLCRule rule : lcc.getRules()) {
@@ -269,6 +333,10 @@ public class RetentionManagerImpl implements RetentionManager {
   public void init(OzoneConfiguration conf, OzoneManager ozoneManager) {
     this.ozoneConfiguration = conf;
     this.om = ozoneManager;
+    this.metrics = LifecycleMetrics.create();
+    this.enabled = conf.getBoolean(
+        OZONE_RETENTION_MANAGER_ENABLED_KEY,
+        OZONE_RETENTION_MANAGER_ENABLED_DEFAULT);
     this.iteratorMaxEntries = conf.getInt(
         OZONE_RETENTION_MANAGER_ITERATOR_MAX_ENTRIES_KEY,
         OZONE_RETENTION_MANAGER_ITERATOR_MAX_ENTRIES_DEFAULT);
@@ -278,7 +346,7 @@ public class RetentionManagerImpl implements RetentionManager {
    * Initializes the retentions service and starts it.
    */
   @Override
-  public void start() {
+  public synchronized void start() {
     if (retentionService == null) {
       LOG.info("Starting retention service");
       retentionService = new Thread(new RetentionService(
@@ -292,12 +360,27 @@ public class RetentionManagerImpl implements RetentionManager {
    * Interrupt the retention service thread.
    */
   @Override
-  public void stop() {
+  public synchronized void stop() {
     if (retentionService != null) {
       LOG.info("Stopping retention service");
       retentionService.interrupt();
       retentionService = null;
     }
+    if (status != null) {
+      status.setNextRunStartTime(-1);
+    }
+    LifecycleMetrics.destroy();
+  }
+
+  public GetRetentionManagerStatusResponse status() {
+    return GetRetentionManagerStatusResponse.newBuilder()
+        .setLastRunStartTime(status.getLastRunStartTime())
+        .setLastRunEndTime(status.getLastRunEndTime())
+        .setNextRunStartTime(status.getNextRunStartTime())
+        .setCurrentRunStartTime(status.getCurrentRunStartTime())
+        .setIsRunning(status.isRunning())
+        .setIsEnabled(enabled)
+        .build();
   }
 
   /**
@@ -332,13 +415,19 @@ public class RetentionManagerImpl implements RetentionManager {
 
     @Override
     public void run() {
-      if (retentionServiceInterval == 0) {
+      if (!isEnabled()) {
+        return;
+      }
+      if (retentionServiceInterval <= 0) {
+        LOG.error("Cannot start retention manager with negative or zero interval.");
         return;
       }
       long now, end;
       while (true) {
         now = Time.now();
         end = ceiling(now, retentionServiceInterval);
+        status.setNextRunStartTime(end);
+        Set<String> buckets = new HashSet<>();
 
         try {
           // sleep for interval
@@ -352,6 +441,9 @@ public class RetentionManagerImpl implements RetentionManager {
         }
 
         try {
+          status.setRunning(true);
+          status.setNextRunStartTime(-1);
+          status.setCurrentRunStartTime(Time.now());
           now = Time.now();
           if (now >= end) {
 
@@ -365,7 +457,7 @@ public class RetentionManagerImpl implements RetentionManager {
             }
 
             long lifecycleConfigurationCnt = 0;
-            while (iterator.hasNext()) {
+            while (iterator.hasNext() && isEnabled()) {
               lifecycleConfigurationCnt++;
               OmLifecycleConfiguration lcc = iterator.next();
               executor.submit(() -> processLifeCycleConfiguration(lcc));
@@ -375,6 +467,11 @@ public class RetentionManagerImpl implements RetentionManager {
           }
         } catch (Exception e) {
           LOG.warn("RuntimeException during RetentionService.run(): ", e);
+        } finally {
+          status.setRunning(false);
+          status.setLastRunStartTime(status.getCurrentRunStartTime());
+          status.setCurrentRunStartTime(-1);
+          status.setLastRunEndTime(Time.now());
         }
       }
       executor.shutdown();
@@ -502,5 +599,18 @@ public class RetentionManagerImpl implements RetentionManager {
         IOException {
       return om.listAllLifeCycleConfigurations(prevKey, iteratorMaxEntries);
     }
+  }
+
+  public boolean isEnabled() {
+    return enabled;
+  }
+
+  public void setEnabled(boolean enabled) {
+    this.enabled = enabled;
+  }
+
+  @VisibleForTesting
+  public Thread getRetentionService() {
+    return retentionService;
   }
 }

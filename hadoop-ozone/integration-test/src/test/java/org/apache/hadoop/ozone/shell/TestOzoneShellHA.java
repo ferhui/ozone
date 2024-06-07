@@ -72,6 +72,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.hadoop.fs.CommonConfigurationKeysPublic.FS_TRASH_INTERVAL_KEY;
 import static org.apache.hadoop.fs.FileSystem.FS_DEFAULT_NAME_KEY;
 import static org.apache.hadoop.fs.FileSystem.TRASH_PREFIX;
+import static org.apache.hadoop.fs.ozone.Constants.LISTING_PAGE_SIZE;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_FS_LISTING_PAGE_SIZE;
 import static org.apache.hadoop.ozone.OzoneConsts.OZONE_OFS_URI_SCHEME;
 
@@ -1949,5 +1950,24 @@ public class TestOzoneShellHA {
     execute(ozoneShell,
         new String[]{"volume", "delete", "/volume1"});
     out.reset();
+  }
+
+  /**
+   * Test ozone retention status command.
+   */
+  @Test
+  public void testRetentionStatusCmd() {
+    String[] args = {"om", "retention", "status", "--service-id", omServiceId};
+    try {
+      out.reset();
+      execute(ozoneAdminShell, args);
+      Assert.assertTrue("Error of retention status command doesn't IsEnabled",
+          out.toString(UTF_8.name()).contains("IsEnabled"));
+      Assert.assertTrue("Error of retention status command doesn't IsRunning",
+          out.toString(UTF_8.name()).contains("IsRunning"));
+      System.out.println(out.toString(UTF_8.name()));
+    } catch (Exception e) {
+      fail("Should not throw exception here");
+    }
   }
 }

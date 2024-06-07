@@ -100,6 +100,7 @@ import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetKeyI
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.PrintCompactionLogDagRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.PrintCompactionLogDagResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.RefetchSecretKeyResponse;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetRetentionManagerStatusResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoBucketRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoBucketResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoLifecycleConfigurationRequest;
@@ -402,6 +403,9 @@ public class OzoneManagerRequestHandler implements RequestHandler {
             getObjectTagging(request.getGetObjectTaggingRequest());
         responseBuilder.setGetObjectTaggingResponse(
             getObjectTaggingResponseProto);
+      case GetRetentionManagerStatus:
+        responseBuilder.setGetRetentionManagerStatusResponse(
+            getRetentionManagerStatus());
         break;
       default:
         responseBuilder.setSuccess(false);
@@ -854,6 +858,10 @@ public class OzoneManagerRequestHandler implements RequestHandler {
       }
     }
     return resp;
+  }
+
+  private GetRetentionManagerStatusResponse getRetentionManagerStatus() {
+    return impl.getRetentionManagerStatus();
   }
 
   private ListTrashResponse listTrash(ListTrashRequest request,

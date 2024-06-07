@@ -683,7 +683,12 @@ public final class OzoneConfigKeys {
       "ozone.retention.manager.interval.seconds";
 
   public static final long OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_DEFAULT =
-      0L;
+      86400;
+
+  public static final String OZONE_RETENTION_MANAGER_ENABLED_KEY =
+      "ozone.retention.manager.enabled";
+
+  public static final boolean OZONE_RETENTION_MANAGER_ENABLED_DEFAULT = false;
 
   public static final String OZONE_RETENTION_MANAGER_POOL_SIZE_KEY =
       "ozone.retention.manager.pool.size";

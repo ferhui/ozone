@@ -191,6 +191,7 @@ import org.apache.hadoop.ozone.om.upgrade.OMUpgradeFinalizer;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerAdminProtocolProtos.OzoneManagerAdminService;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.DBUpdatesRequest;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetRetentionManagerStatusResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.KeyArgs;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.OMRoleInfo;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.S3Authentication;
@@ -260,6 +261,8 @@ import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_KEY_PREALLOCATION_BL
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_KEY_PREALLOCATION_BLOCKS_MAX_DEFAULT;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_LIFECYCLE_CONFIGURATION_ENABLED_DEFAULT;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_LIFECYCLE_CONFIGURATION_ENABLED_KEY;
+import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_ENABLED_DEFAULT;
+import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_ENABLED_KEY;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_CLASS;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_DEFAULT;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY;
@@ -526,7 +529,9 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
             .register(OZONE_READONLY_ADMINISTRATORS,
                 this::reconfOzoneReadOnlyAdmins)
             .register(OZONE_KEY_DELETING_LIMIT_PER_TASK,
-                this::reconfOzoneKeyDeletingLimitPerTask);
+                this::reconfOzoneKeyDeletingLimitPerTask)
+            .register(OZONE_RETENTION_MANAGER_ENABLED_KEY,
+                this::reconfRetentionManagerEnabledKey);
 
     versionManager = new OMLayoutVersionManager(omStorage.getLayoutVersion());
     upgradeFinalizer = new OMUpgradeFinalizer(versionManager);
@@ -2118,12 +2123,8 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     long retentionIntervalSeconds = conf.getLong(
         OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY,
         OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_DEFAULT);
-    if (retentionIntervalSeconds == 0) {
-      LOG.info("Retention service interval set to 0. service will not start");
-      return;
-    } else if (retentionIntervalSeconds < 0) {
-      throw new IOException(
-          "Cannot start retention manager with negative interval.");
+    if (retentionIntervalSeconds <= 0) {
+      throw new IOException("Cannot start retention manager with negative or zero interval.");
     }
 
     Class<? extends RetentionManager> klass = conf.getClass(
@@ -2136,8 +2137,14 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
       RetentionManagerImpl rm = (RetentionManagerImpl) this.retentionManager;
       rm.init(conf, this);
     }
-
-    this.retentionManager.start();
+    boolean enabled = conf.getBoolean(
+        OZONE_RETENTION_MANAGER_ENABLED_KEY,
+        OZONE_RETENTION_MANAGER_ENABLED_DEFAULT);
+    if (!enabled) {
+      LOG.info("Reserved services are disabled. The service will not start");
+    } else {
+      this.retentionManager.start();
+    }
   }
 
   /**
@@ -2956,6 +2963,11 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
             .collect(Collectors.toList());
 
     return new ListKeysLightResult(basicKeysList, listKeysResult.isTruncated());
+  }
+
+  @Override
+  public GetRetentionManagerStatusResponse getRetentionManagerStatus() {
+    return retentionManager.status();
   }
 
   @Override
@@ -5104,6 +5116,25 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     return newVal;
   }
 
+  private String reconfRetentionManagerEnabledKey(String newVal) {
+    boolean enabled = StringUtils.isEmpty(newVal) ?
+        OZONE_RETENTION_MANAGER_ENABLED_DEFAULT: Boolean.parseBoolean(newVal);
+    if (retentionManager instanceof RetentionManagerImpl) {
+      ((RetentionManagerImpl) retentionManager).setEnabled(enabled);
+      if (enabled) {
+        retentionManager.start();
+      } else {
+        retentionManager.stop();
+      }
+    } else {
+      LOG.warn("Failed reconfiguration for '{}'." +
+              "Current class: '{}' is not supported for updating.",
+          OZONE_RETENTION_MANAGER_ENABLED_KEY,
+          retentionManager.getClass().getName());
+    }
+    return newVal;
+  }
+
   public void validateReplicationConfig(ReplicationConfig replicationConfig)
       throws OMException {
     try {
@@ -5135,5 +5166,10 @@ public final class OzoneManager extends ServiceRuntimeInfoImpl
     } else {
       getOmServerProtocol().awaitDoubleBufferFlush();
     }
+  }
+
+  @VisibleForTesting
+  public RetentionManager getRetentionManager() {
+    return retentionManager;
   }
 }

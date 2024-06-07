@@ -2,6 +2,7 @@ package org.apache.hadoop.ozone.om.retention;
 
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmLCExpiration;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetRetentionManagerStatusResponse;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -55,6 +56,11 @@ public final class RetentionTestUtils {
     @Override
     public void stop() {
 
+    }
+
+    @Override
+    public GetRetentionManagerStatusResponse status() {
+      return null;
     }
 
     public int getDeletedKeysCount() {

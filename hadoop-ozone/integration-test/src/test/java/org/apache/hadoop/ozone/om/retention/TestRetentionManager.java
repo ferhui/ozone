@@ -66,11 +66,14 @@ import java.util.concurrent.TimeoutException;
 
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_FS_ITERATE_BATCH_SIZE;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_LIFECYCLE_CONFIGURATION_ENABLED_KEY;
+import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_ENABLED_KEY;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_RETENTION_MANAGER_POOL_SIZE_KEY;
 import static org.apache.hadoop.ozone.OzoneConfigKeys.OZONE_S3_VOLUME_NAME;
 import static org.apache.hadoop.ozone.OzoneConsts.OZONE_URI_DELIMITER;
 import static org.apache.hadoop.ozone.om.OMConfigKeys.OZONE_OM_ADDRESS_KEY;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.isNull;
 
 /**
  * Tests for retention manager.
@@ -120,6 +123,7 @@ public class TestRetentionManager {
   @BeforeClass
   public static void init() throws Exception {
     conf = new OzoneConfiguration();
+    conf.setBoolean(OZONE_RETENTION_MANAGER_ENABLED_KEY, true);
     conf.setBoolean(OMConfigKeys.OZONE_OM_RATIS_ENABLE_KEY, omRatisEnabled);
     conf.setBoolean(OzoneConfigKeys.OZONE_ACL_ENABLED, enableAcl);
     conf.set(OZONE_S3_VOLUME_NAME, "s3v");
@@ -152,8 +156,8 @@ public class TestRetentionManager {
     ofs = (RootedOzoneFileSystem) fs;
     adapter = (BasicRootedOzoneClientAdapterImpl) ofs.getAdapter();
 
-    conf.setInt(OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY, 3);
-    conf.setInt(OZONE_RETENTION_MANAGER_POOL_SIZE_KEY, 4);
+    conf.setInt(OZONE_RETENTION_MANAGER_INTERVAL_SECONDS_KEY, 1);
+    conf.setInt(OZONE_RETENTION_MANAGER_POOL_SIZE_KEY, 1);
   }
 
   @AfterClass
@@ -172,7 +176,7 @@ public class TestRetentionManager {
       RetentionManagerImpl rm = (RetentionManagerImpl) this.retentionManager;
       OzoneManager om = Mockito.spy(cluster.getOzoneManager());
       try {
-        Mockito.when(om.listLifeCycleConfigurationsByUser("", "", 1000))
+        Mockito.when(om.listAllLifeCycleConfigurations(isNull(), anyInt()))
             .thenReturn(getLifeCycleList());
       } catch (IOException e) {
         throw new RuntimeException(e);
@@ -203,10 +207,56 @@ public class TestRetentionManager {
       }, 1000, WAIT_FOR_MILLIS);
       Assert.assertFalse(keyPath + " is not deleted.", fs.exists(
           keyPath));
-    } catch (TimeoutException e) {
-      // Do nothing, this is expected.
-    } catch (InterruptedException e) {
+    } catch (TimeoutException | InterruptedException e) {
       throw new RuntimeException(e);
+    }
+  }
+
+  @Test
+  public void testRetentionManagerStatus()
+      throws IOException, InterruptedException, TimeoutException {
+    GenericTestUtils.waitFor(() -> retentionManager.status().getNextRunStartTime() > 0,
+        100, WAIT_FOR_MILLIS);
+
+    Path keyPath = new Path("/s3v/spark/logs/log1.txt");
+    ContractTestUtils.touch(fs, keyPath);
+    GenericTestUtils.waitFor(() -> {
+      try {
+        return !fs.exists(keyPath);
+      } catch (IOException e) {
+        throw new RuntimeException(e);
+      }
+    }, 300, WAIT_FOR_MILLIS);
+
+    Assert.assertTrue("LastRunStartTime should larger than 0",
+        retentionManager.status().getLastRunStartTime() > 0);
+    Assert.assertTrue("LastRunEndTime should larger than 0",
+        retentionManager.status().getLastRunEndTime() > 0);
+  }
+
+  @Test
+  public void testRetentionManagerRestart()
+      throws IOException, InterruptedException, TimeoutException {
+    if (retentionManager instanceof RetentionManagerImpl) {
+      retentionManager.stop();
+      RetentionManagerImpl rm = (RetentionManagerImpl) this.retentionManager;
+      // retention Service Thread should be null after stopping
+      Assert.assertNull(rm.getRetentionService());
+      retentionManager.start();
+      Assert.assertNotNull(rm.getRetentionService());
+      // Key can be deleted after restarting
+      Path keyPath = new Path("/s3v/spark/backup/backup1.tar.gz");
+      ContractTestUtils.touch(fs, keyPath);
+      GenericTestUtils.waitFor(() -> {
+        try {
+          return !fs.exists(keyPath);
+        } catch (IOException e) {
+          throw new RuntimeException(e);
+        }
+      }, 300, WAIT_FOR_MILLIS);
+      // key can be deleted normally after restarting
+      Assert.assertFalse(keyPath + " is not deleted.", fs.exists(
+          keyPath));
     }
   }
 
@@ -223,12 +273,9 @@ public class TestRetentionManager {
           Assert.fail("Checking a key existence failed");
           return false;
         }
-      }, 1000, WAIT_FOR_MILLIS);
-      Assert.assertFalse(keyPath + " is not deleted.", fs.exists(
-          keyPath));
-    } catch (TimeoutException e) {
-      // Do nothing, this is expected.
-    } catch (InterruptedException e) {
+      }, 300, WAIT_FOR_MILLIS);
+      Assert.assertFalse(keyPath + " is not deleted.", fs.exists(keyPath));
+    } catch (TimeoutException | InterruptedException e) {
       throw new RuntimeException(e);
     }
   }
@@ -246,9 +293,9 @@ public class TestRetentionManager {
           Assert.fail("Checking a key existence failed");
           return false;
         }
-      }, 1000, WAIT_FOR_MILLIS);
-      Assert.assertTrue(keyPath + " is not expired yet and is not " +
-          "supposed to be deleted", fs.exists(keyPath));
+      }, 300, WAIT_FOR_MILLIS);
+      Assert.fail(keyPath + " is not expired yet and is not " +
+          "supposed to be deleted");
     } catch (TimeoutException e) {
       // Do nothing, this is expected.
     } catch (InterruptedException e) {
@@ -270,9 +317,8 @@ public class TestRetentionManager {
           Assert.fail("Checking a key existence failed");
           return false;
         }
-      }, 1000, WAIT_FOR_MILLIS);
-      Assert.assertTrue(keyPath + " is not supposed to be deleted by " +
-          "a disabled rule", fs.exists(keyPath));
+      }, 300, WAIT_FOR_MILLIS);
+      Assert.fail(keyPath + " is not supposed to be deleted by a disabled rule");
     } catch (TimeoutException e) {
       // Do nothing, this is expected.
     } catch (InterruptedException e) {
@@ -306,19 +352,23 @@ public class TestRetentionManager {
           Assert.fail("Checking a key existence failed");
           return false;
         }
-      }, 1000, WAIT_FOR_MILLIS);
+      }, 300, WAIT_FOR_MILLIS);
       boolean aKeyExisted = keyExist(paths);
       Assert.assertFalse("Expected all keys to be deleted, found a " +
           "key or more existed", aKeyExisted);
-    } catch (TimeoutException e) {
-      // Do nothing, this is expected.
-    } catch (InterruptedException e) {
+    } catch (TimeoutException | InterruptedException e) {
       throw new RuntimeException(e);
     }
   }
 
   @Test
-  public void testMixedKeysMultipleBuckets() throws IOException {
+  public void testMixedKeysMultipleBuckets()
+      throws IOException, InterruptedException, TimeoutException {
+    if (retentionManager instanceof RetentionManagerImpl) {
+      ((RetentionManagerImpl)retentionManager).setEnabled(false);
+    }
+    GenericTestUtils.waitFor(() -> !retentionManager.status().getIsRunning(),
+        100, WAIT_FOR_MILLIS);
     List<Path> paths = Arrays.asList(
         // Expired.
         new Path("/s3v/spark/logs/log1.txt"),
@@ -341,6 +391,9 @@ public class TestRetentionManager {
     Assert.assertTrue("One key or more is missing", allKeysExist(
         paths));
 
+    if (retentionManager instanceof RetentionManagerImpl) {
+      ((RetentionManagerImpl)retentionManager).setEnabled(true);
+    }
     try {
       GenericTestUtils.waitFor(() -> {
         try {
@@ -350,14 +403,12 @@ public class TestRetentionManager {
           Assert.fail("Checking a key existence failed");
           return false;
         }
-      }, 1000, WAIT_FOR_MILLIS);
+      }, 300, WAIT_FOR_MILLIS);
       Assert.assertFalse("Expected these keys to be deleted, found a " +
           "key or more existed", keyExist(expiredKeys));
       Assert.assertTrue("Expected these keys to remain", allKeysExist(
           unexpiredKeys));
-    } catch (TimeoutException e) {
-      // Do nothing, this is expected.
-    } catch (InterruptedException e) {
+    } catch (TimeoutException | InterruptedException e) {
       throw new RuntimeException(e);
     }
   }
@@ -400,7 +451,7 @@ public class TestRetentionManager {
         .addRule(getRule("spark logs expiration after " + instantToDate(
             weekAgo), true, "logs/", null, weekAgo.toString()))
         .addRule(getRule("spark backup expiration after " + instantToDate(
-            weekAgo), true, "", "backup/", weekAgo.toString()))
+            weekAgo), true, null, "backup/", weekAgo.toString()))
         .build();
     lifecycles.add(lcc1);
 
@@ -409,7 +460,7 @@ public class TestRetentionManager {
         .setVolume("s3v")
         .setBucket("mapr")
         .addRule(getRule("mapr expiration after " + instantToDate(weekAgo),
-            false, "", null, weekAgo.toString()))
+            false, null, null, weekAgo.toString()))
         .build();
     lifecycles.add(lcc2);
 
@@ -418,7 +469,7 @@ public class TestRetentionManager {
         .setVolume("s3v")
         .setBucket("presto")
         .addRule(getRule("presto expiration after " + instantToDate(
-            weekAgo), true, "", null, weekAgo.toString()))
+            weekAgo), true, null, null, weekAgo.toString()))
         .build();
     lifecycles.add(lcc3);
 

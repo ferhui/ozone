@@ -18,6 +18,7 @@
 package org.apache.hadoop.ozone.om.retention;
 
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetRetentionManagerStatusResponse;
 
 import java.io.IOException;
 
@@ -44,4 +45,9 @@ public interface RetentionManager {
    * Stops the retention manager and take care of underlying services.
    */
   void stop();
+
+  /**
+   * Get the retention manager status.
+   */
+  GetRetentionManagerStatusResponse status();
 }

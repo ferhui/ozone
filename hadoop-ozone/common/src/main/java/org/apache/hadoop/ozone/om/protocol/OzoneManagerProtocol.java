@@ -66,6 +66,7 @@ import org.apache.hadoop.ozone.om.helpers.TenantStateList;
 import org.apache.hadoop.ozone.om.helpers.TenantUserInfoValue;
 import org.apache.hadoop.ozone.om.helpers.TenantUserList;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetRetentionManagerStatusResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.OzoneAclInfo;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.PrepareStatusResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.PrepareStatusResponse.PrepareStatus;
@@ -416,6 +417,14 @@ public interface OzoneManagerProtocol
                                  String startBucketName, String bucketPrefix,
                                  int maxNumOfBuckets, boolean hasSnapshot)
       throws IOException;
+
+  /**
+   * Returns the Lifecycle Retention Manager status.
+   * @return the status of Retention Manager
+   * @throws IOException
+   */
+
+  GetRetentionManagerStatusResponse getRetentionManagerStatus() throws IOException;
 
   /**
    * Returns list of Ozone services with its configuration details.

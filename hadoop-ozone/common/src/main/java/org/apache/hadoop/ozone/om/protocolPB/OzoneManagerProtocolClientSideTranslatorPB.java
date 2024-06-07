@@ -132,6 +132,8 @@ import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetS3Se
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetS3SecretResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetS3VolumeContextRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetS3VolumeContextResponse;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetRetentionManagerStatusRequest;
+import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.GetRetentionManagerStatusResponse;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.SnapshotInfoRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoBucketRequest;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.InfoBucketResponse;
@@ -1091,6 +1093,12 @@ public final class OzoneManagerProtocolClientSideTranslatorPB
       keys.add(fromProtobuf);
     }
     return new ListKeysLightResult(keys, resp.getIsTruncated());
+  }
+
+  @Override
+  public GetRetentionManagerStatusResponse getRetentionManagerStatus() throws IOException {
+    OMRequest omRequest = createOMRequest(Type.GetRetentionManagerStatus).build();
+    return handleError(submitRequest(omRequest)).getGetRetentionManagerStatusResponse();
   }
 
   @Override
