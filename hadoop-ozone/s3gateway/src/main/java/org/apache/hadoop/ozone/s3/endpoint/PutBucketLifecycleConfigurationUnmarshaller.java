@@ -67,7 +67,7 @@ public class PutBucketLifecycleConfigurationUnmarshaller
   public LifecycleConfiguration readFrom(Class<LifecycleConfiguration> type,
       Type genericType, Annotation[] annotations, MediaType mediaType,
       MultivaluedMap<String, String> httpHeaders, InputStream inputStream)
-      throws IOException, WebApplicationException {
+      throws WebApplicationException {
     try {
       UnmarshallerHandler unmarshallerHandler =
           context.createUnmarshaller().getUnmarshallerHandler();

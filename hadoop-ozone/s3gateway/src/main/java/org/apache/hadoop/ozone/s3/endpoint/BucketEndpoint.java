@@ -132,9 +132,6 @@ public class BucketEndpoint extends EndpointBase {
     try {
       if (lifecycleMarker != null) {
         s3GAction = S3GAction.GET_BUCKET_LIFECYCLE;
-        if (!isLifecycleConfigurationEnabled()) {
-          throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
-        }
         return getBucketLifecycleConfiguration(bucketName, hh);
       }
 
@@ -177,7 +174,9 @@ public class BucketEndpoint extends EndpointBase {
     } catch (OMException ex) {
       AUDIT.logReadFailure(
           buildAuditMessageForFailure(s3GAction, getAuditParameters(), ex));
-      getMetrics().updateGetBucketFailureStats(startNanos);
+      if (lifecycleMarker == null && aclMarker == null && uploads == null) {
+        getMetrics().updateGetBucketFailureStats(startNanos);
+      }
       if (isAccessDenied(ex)) {
         throw newError(S3ErrorTable.ACCESS_DENIED, bucketName, ex);
       } else if (ex.getResult() == ResultCodes.FILE_NOT_FOUND) {
@@ -187,7 +186,9 @@ public class BucketEndpoint extends EndpointBase {
         throw ex;
       }
     } catch (Exception ex) {
-      getMetrics().updateGetBucketFailureStats(startNanos);
+      if (lifecycleMarker == null && aclMarker == null && uploads == null) {
+        getMetrics().updateGetBucketFailureStats(startNanos);
+      }
       AUDIT.logReadFailure(
           buildAuditMessageForFailure(s3GAction, getAuditParameters(), ex));
       throw ex;
@@ -311,9 +312,6 @@ public class BucketEndpoint extends EndpointBase {
     try {
       if (lifecycleMarker != null) {
         s3GAction = S3GAction.PUT_BUCKET_LIFECYCLE;
-        if (!isLifecycleConfigurationEnabled()) {
-          throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
-        }
         return putBucketLifecycleConfiguration(bucketName, httpHeaders, body);
       }
       if (aclMarker != null) {
@@ -331,12 +329,19 @@ public class BucketEndpoint extends EndpointBase {
           .build();
     } catch (OMException exception) {
       auditWriteFailure(s3GAction, exception);
-      getMetrics().updateCreateBucketFailureStats(startNanos);
+      if (lifecycleMarker == null && aclMarker == null) {
+        getMetrics().updateCreateBucketFailureStats(startNanos);
+      }
+      LOG.error("Error in Create Bucket Request for bucket: {}", bucketName,
+          exception);
       if (exception.getResult() == ResultCodes.INVALID_BUCKET_NAME) {
         throw newError(S3ErrorTable.INVALID_BUCKET_NAME, bucketName, exception);
       }
       throw exception;
     } catch (Exception ex) {
+      if (lifecycleMarker == null && aclMarker == null) {
+        getMetrics().updateCreateBucketFailureStats(startNanos);
+      }
       AUDIT.logWriteFailure(
           buildAuditMessageForFailure(s3GAction, getAuditParameters(), ex));
       throw ex;
@@ -427,16 +432,15 @@ public class BucketEndpoint extends EndpointBase {
     try {
       if (lifecycleMarker != null) {
         s3GAction = S3GAction.DELETE_BUCKET_LIFECYCLE;
-        if (!isLifecycleConfigurationEnabled()) {
-          throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
-        }
         return deleteBucketLifecycleConfiguration(bucketName, httpHeaders);
       }
       deleteS3Bucket(bucketName);
     } catch (OMException ex) {
       AUDIT.logWriteFailure(
           buildAuditMessageForFailure(s3GAction, getAuditParameters(), ex));
-      getMetrics().updateDeleteBucketFailureStats(startNanos);
+      if (lifecycleMarker == null) {
+        getMetrics().updateDeleteBucketFailureStats(startNanos);
+      }
       if (ex.getResult() == ResultCodes.BUCKET_NOT_EMPTY) {
         throw newError(S3ErrorTable.BUCKET_NOT_EMPTY, bucketName, ex);
       } else if (ex.getResult() == ResultCodes.BUCKET_NOT_FOUND) {
@@ -449,6 +453,9 @@ public class BucketEndpoint extends EndpointBase {
     } catch (Exception ex) {
       AUDIT.logWriteFailure(
           buildAuditMessageForFailure(s3GAction, getAuditParameters(), ex));
+      if (lifecycleMarker == null) {
+        getMetrics().updateDeleteBucketFailureStats(startNanos);
+      }
       throw ex;
     }
 
@@ -765,37 +772,58 @@ public class BucketEndpoint extends EndpointBase {
   public Response putBucketLifecycleConfiguration(String bucketName,
       HttpHeaders httpHeaders, InputStream body)
       throws IOException, OS3Exception {
-    verifyBucketOwner(bucketName, httpHeaders);
-    LifecycleConfiguration lifecycleConfiguration = null;
-
     try {
-      lifecycleConfiguration =
+      if (!isLifecycleConfigurationEnabled()) {
+        throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
+      }
+      verifyBucketOwner(bucketName, httpHeaders);
+      LifecycleConfiguration lifecycleConfiguration =
           new PutBucketLifecycleConfigurationUnmarshaller().readFrom(null,
           null, null, null, null, body);
+      createLifecycleConfiguration(lifecycleConfiguration, bucketName);
+      getMetrics().incCreateBucketLifeCycleSuccess();
+      return Response.ok().build();
     } catch (WebApplicationException ex) {
+      getMetrics().incCreateBucketLifeCycleFailure();
       throw S3ErrorTable.newError(S3ErrorTable.MALFORMED_XML, bucketName);
+    } catch (Exception e) {
+      getMetrics().incCreateBucketLifeCycleFailure();
+      throw e;
     }
-
-    createLifecycleConfiguration(lifecycleConfiguration, bucketName);
-    return Response.ok().build();
   }
 
   public Response getBucketLifecycleConfiguration(String bucketName,
       HttpHeaders httpHeaders) throws IOException, OS3Exception {
-    verifyBucketOwner(bucketName, httpHeaders);
-
-    OzoneLifecycleConfiguration ozoneLifecycleConfiguration =
-        getLifecycleConfiguration(bucketName);
-    return Response.ok(LifecycleConfiguration.fromOzoneLifecycleConfiguration(
-        ozoneLifecycleConfiguration), MediaType.APPLICATION_XML_TYPE).build();
+    try {
+      if (!isLifecycleConfigurationEnabled()) {
+        throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
+      }
+      verifyBucketOwner(bucketName, httpHeaders);
+      OzoneLifecycleConfiguration ozoneLifecycleConfiguration =
+          getLifecycleConfiguration(bucketName);
+      getMetrics().incGetBucketLifeCycleSuccess();
+      return Response.ok(LifecycleConfiguration.fromOzoneLifecycleConfiguration(
+          ozoneLifecycleConfiguration), MediaType.APPLICATION_XML_TYPE).build();
+    } catch (Exception e) {
+      getMetrics().incGetBucketLifeCycleFailure();
+      throw e;
+    }
   }
 
   public Response deleteBucketLifecycleConfiguration(String bucketName,
       HttpHeaders httpHeaders) throws IOException, OS3Exception {
-    verifyBucketOwner(bucketName, httpHeaders);
-
-    deleteLifecycleConfiguration(bucketName);
-    return Response.noContent().build();
+    try {
+      if (!isLifecycleConfigurationEnabled()) {
+        throw S3ErrorTable.newError(NOT_IMPLEMENTED, bucketName);
+      }
+      verifyBucketOwner(bucketName, httpHeaders);
+      deleteLifecycleConfiguration(bucketName);
+      getMetrics().incDeleteBucketLifeCycleSuccess();
+      return Response.noContent().build();
+    } catch (Exception e) {
+      getMetrics().incDeleteBucketLifeCycleFailure();
+      throw e;
+    }
   }
 
   @Override

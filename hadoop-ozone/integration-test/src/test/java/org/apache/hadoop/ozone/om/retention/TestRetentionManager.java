@@ -367,6 +367,7 @@ public class TestRetentionManager {
     if (retentionManager instanceof RetentionManagerImpl) {
       ((RetentionManagerImpl)retentionManager).setEnabled(false);
     }
+    retentionManager.stop();
     GenericTestUtils.waitFor(() -> !retentionManager.status().getIsRunning(),
         100, WAIT_FOR_MILLIS);
     List<Path> paths = Arrays.asList(
@@ -394,6 +395,8 @@ public class TestRetentionManager {
     if (retentionManager instanceof RetentionManagerImpl) {
       ((RetentionManagerImpl)retentionManager).setEnabled(true);
     }
+    retentionManager.start();
+
     try {
       GenericTestUtils.waitFor(() -> {
         try {
@@ -416,6 +419,7 @@ public class TestRetentionManager {
   private boolean keyExist(List<Path> paths) throws IOException {
     for (Path path: paths) {
       if (fs.exists(path)) {
+        LOG.error("***************** {}", path);
         return true;
       }
     }
@@ -447,7 +451,7 @@ public class TestRetentionManager {
         .setBucket("spark")
         .setVolume("s3v")
         .addRule(getRule("spark expiration after " + instantToDate(
-            weekLater), true, "", null, weekLater.toString()))
+            weekLater), true, null, null, weekLater.toString()))
         .addRule(getRule("spark logs expiration after " + instantToDate(
             weekAgo), true, "logs/", null, weekAgo.toString()))
         .addRule(getRule("spark backup expiration after " + instantToDate(

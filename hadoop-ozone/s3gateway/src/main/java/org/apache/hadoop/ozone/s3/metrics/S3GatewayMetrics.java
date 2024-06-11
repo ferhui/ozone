@@ -59,6 +59,12 @@ public final class S3GatewayMetrics implements MetricsSource {
   private @Metric MutableCounterLong listMultipartUploadsSuccess;
   private @Metric MutableCounterLong listMultipartUploadsFailure;
   private @Metric MutableCounterLong listKeyCount;
+  private @Metric MutableCounterLong createBucketLifeCycleSuccess;
+  private @Metric MutableCounterLong createBucketLifeCycleFailure;
+  private @Metric MutableCounterLong getBucketLifeCycleSuccess;
+  private @Metric MutableCounterLong getBucketLifeCycleFailure;
+  private @Metric MutableCounterLong deleteBucketLifeCycleSuccess;
+  private @Metric MutableCounterLong deleteBucketLifeCycleFailure;
 
 
   // RootEndpoint
@@ -456,6 +462,30 @@ public final class S3GatewayMetrics implements MetricsSource {
 
   public void incListKeyCount(int count) {
     listKeyCount.incr(count);
+  }
+
+  public void incCreateBucketLifeCycleSuccess() {
+    this.createBucketLifeCycleSuccess.incr();
+  }
+
+  public void incCreateBucketLifeCycleFailure() {
+    this.createBucketLifeCycleFailure.incr();
+  }
+
+  public void incGetBucketLifeCycleSuccess() {
+    this.getBucketLifeCycleSuccess.incr();
+  }
+
+  public void incGetBucketLifeCycleFailure() {
+    this.getBucketLifeCycleFailure.incr();
+  }
+
+  public void incDeleteBucketLifeCycleSuccess() {
+    this.deleteBucketLifeCycleSuccess.incr();
+  }
+
+  public void incDeleteBucketLifeCycleFailure() {
+    this.deleteBucketLifeCycleFailure.incr();
   }
 
   public void updateListMultipartUploadsSuccessStats(long startNanos) {

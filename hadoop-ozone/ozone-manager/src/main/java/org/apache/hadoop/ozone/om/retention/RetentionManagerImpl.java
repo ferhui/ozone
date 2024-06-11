@@ -174,6 +174,12 @@ public class RetentionManagerImpl implements RetentionManager {
           continue;
         }
         if(processLifeCycleRule(keyInfo, rule)) {
+          if (rule.isPrefixEnable()) {
+            metrics.incProcessKeyByPrefixSuccessCount(bucket);
+          }
+          if (rule.isTagEnable()) {
+            metrics.incProcessKeyByTagSuccessCount(bucket);
+          }
           break;
         }
       }
