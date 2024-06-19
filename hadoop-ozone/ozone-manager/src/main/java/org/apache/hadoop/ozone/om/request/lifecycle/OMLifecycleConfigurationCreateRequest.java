@@ -128,13 +128,7 @@ public class OMLifecycleConfigurationCreateRequest extends OMClientRequest {
       mergeOmLockDetails(metadataManager.getLock()
           .acquireWriteLock(BUCKET_LOCK, volumeName, bucketName));
       acquiredBucketLock = getOmLockDetails().isLockAcquired();
-
-      if (!omLifecycleConfiguration.isValid()) {
-        LOG.debug("Invalid lifecycle configuration bucket: {} volume: {}",
-            bucketName, volumeName);
-        throw new OMException("Invalid lifecycle configuration",
-            OMException.ResultCodes.INVALID_REQUEST);
-      }
+      omLifecycleConfiguration.valid();
 
       if (!metadataManager.getBucketTable().isExist(bucketKey)) {
         LOG.debug("bucket: {} in volume: {} doesn't exist", bucketName,

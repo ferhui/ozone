@@ -20,6 +20,7 @@ package org.apache.hadoop.ozone.om.helpers;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.hadoop.ozone.OzoneConsts;
 import org.apache.hadoop.ozone.audit.Auditable;
+import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleRule;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleConfiguration;
 
@@ -97,33 +98,40 @@ public class OmLifecycleConfiguration extends WithObjectID
     this.creationTime = creationTime;
   }
 
-  public boolean isValid() {
-    // TODO: consider refactor and raise different exception based on the issue.
+  public void valid() throws OMException {
     if (StringUtils.isBlank(volume)) {
-      return false;
+      throw new OMException("Invalid lifecycle configuration: Volume cannot be blank.",
+          OMException.ResultCodes.INVALID_REQUEST);
     }
 
     if (StringUtils.isBlank(bucket)) {
-      return false;
+      throw new OMException("Invalid lifecycle configuration: Bucket cannot be blank.",
+          OMException.ResultCodes.INVALID_REQUEST);
     }
 
     if (StringUtils.isBlank(owner)) {
-      return false;
+      throw new OMException("Invalid lifecycle configuration: Owner cannot be blank.",
+          OMException.ResultCodes.INVALID_REQUEST);
     }
 
-    if (rules.isEmpty() || rules.size() > LC_MAX_RULES) {
-      return false;
+    if (rules.isEmpty()) {
+      throw new OMException("At least one rules needs to be specified in a lifecycle configuration.",
+          OMException.ResultCodes.INVALID_REQUEST);
+    }
+
+    if (rules.size() > LC_MAX_RULES) {
+      throw new OMException("The number of lifecycle rules must not exceed the allowed limit of "
+          + LC_MAX_RULES + " rules", OMException.ResultCodes.INVALID_REQUEST);
     }
 
     if (!hasNoDuplicateID()) {
-      return false;
+      throw new OMException("Invalid lifecycle configuration: Duplicate rule IDs found.",
+          OMException.ResultCodes.INVALID_REQUEST);
     }
 
-    if (rules.stream().anyMatch(r -> !r.isValid())) {
-      return false;
+    for (OmLCRule rule : rules) {
+      rule.valid();
     }
-
-    return true;
   }
 
   private boolean hasNoDuplicateID() {

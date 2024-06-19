@@ -18,6 +18,7 @@
 package org.apache.hadoop.ozone.om.helpers;
 
 import org.apache.commons.lang3.tuple.Pair;
+import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleFilter;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleFilterTag;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleRuleAndOperator;
@@ -32,12 +33,12 @@ import java.util.stream.Collectors;
 public final class OmLCFilter {
   private final String prefix;
   private final Pair<String, String> tag;
+  private final OmLifecycleRuleAndOperator andOperator;
 
   public OmLifecycleRuleAndOperator getAndOperator() {
     return andOperator;
   }
 
-  private final OmLifecycleRuleAndOperator andOperator;
 
   private OmLCFilter(String prefix, Pair<String, String> tag,
       OmLifecycleRuleAndOperator andOperator) {
@@ -45,6 +46,30 @@ public final class OmLCFilter {
     this.andOperator = andOperator;
     this.tag = tag;
   }
+
+  /**
+   * Validates the OmLCFilter.
+   * Ensures that only one of prefix, tag, or andOperator is set.
+   * If the validation fails, an OMException is thrown.
+   *
+   * @throws OMException if the filter is invalid.
+   */
+  public void valid() throws OMException {
+    boolean hasPrefix = prefix != null;
+    boolean hasTag = tag != null;
+    boolean hasAndOperator = andOperator != null;
+
+    if ((hasPrefix && (hasTag || hasAndOperator)) || (hasTag && hasAndOperator)) {
+      throw new OMException("Invalid lifecycle filter configuration: Only one of 'Prefix'," +
+          " 'Tag', or 'AndOperator' should be specified.",
+          OMException.ResultCodes.INVALID_REQUEST);
+    }
+
+    if (andOperator != null) {
+      andOperator.valid();
+    }
+  }
+
 
   @Nullable
   public String getPrefix() {
@@ -122,7 +147,7 @@ public final class OmLCFilter {
    * Builder of OmLCFilter.
    */
   public static class Builder {
-    private String prefix;
+    private String prefix = null;
     private Pair<String, String> tag = null;
     private OmLifecycleRuleAndOperator andOperator = null;
 

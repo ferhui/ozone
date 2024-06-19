@@ -17,32 +17,40 @@
 package org.apache.hadoop.ozone.om.helpers;
 
 import org.junit.jupiter.api.Test;
+import com.google.common.collect.ImmutableMap;
+import org.apache.commons.lang3.tuple.Pair;
+import org.apache.hadoop.ozone.om.exceptions.OMException;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.function.Executable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.apache.hadoop.ozone.om.exceptions.OMException.ResultCodes.INVALID_REQUEST;
 
 /**
  * Test lifecycle configuration related entities.
  */
 public class TestOmLifeCycleConfiguration {
 
+  private static final OmLCFilter VALID_OM_LC_FILTER = getFilter("prefix", null, null);
+  private static final OmLifecycleRuleAndOperator VALID_OM_LC_AND_OPERATOR =
+      getAndOperator("prefix", Collections.singletonMap("tag1", "value1"));
+
   @Test
   public void testCreateValidOmLCExpiration() {
     OmLCExpiration exp1 = new OmLCExpiration.Builder()
         .setDays(30)
         .build();
-    assertTrue(exp1.isValid(), "Expected a valid expiration with days only passed");
+    Assertions.assertDoesNotThrow(exp1::valid);
 
     OmLCExpiration exp2 = new OmLCExpiration.Builder()
         .setDate("2025-10-10T00:00:00")
         .build();
-    assertTrue(exp2.isValid(), "Expected a valid expiration with a date");
+    Assertions.assertDoesNotThrow(exp2::valid);
   }
 
   @Test
@@ -51,31 +59,43 @@ public class TestOmLifeCycleConfiguration {
         .setDays(30)
         .setDate("2025-10-10T00:00:00")
         .build();
-    assertFalse(exp1.isValid(), "Expected invalid expiration with days and date passed");
+    assertOMException(exp1::valid, INVALID_REQUEST,
+        "Either 'days' or 'date' should be specified, but not both or neither.");
 
     OmLCExpiration exp2 = new OmLCExpiration.Builder()
         .setDays(-1)
         .build();
-    assertFalse(exp2.isValid(), "Expected invalid expiration with negative days");
+    assertOMException(exp2::valid, INVALID_REQUEST,
+        "'Days' for Expiration action must be a positive integer");
 
     OmLCExpiration exp3 = new OmLCExpiration.Builder()
         .setDate(null)
         .build();
-    assertFalse(exp3.isValid(), "Expected invalid expiration with null date");
+    assertOMException(exp3::valid, INVALID_REQUEST,
+        "Either 'days' or 'date' should be specified, but not both or neither.");
 
     OmLCExpiration exp4 = new OmLCExpiration.Builder()
         .setDate("")
         .build();
-    assertFalse(exp4.isValid(), "Expected invalid expiration with empty date");
+    assertOMException(exp4::valid, INVALID_REQUEST,
+        "Either 'days' or 'date' should be specified, but not both or neither.");
 
     OmLCExpiration exp5 = new OmLCExpiration.Builder()
         .build();
-    assertFalse(exp5.isValid(), "Expected invalid expiration with 0 days and empty date");
+    assertOMException(exp5::valid, INVALID_REQUEST,
+        "Either 'days' or 'date' should be specified, but not both or neither.");
 
     OmLCExpiration exp6 = new OmLCExpiration.Builder()
         .setDate("10-10-2025")
         .build();
-    assertFalse(exp6.isValid(), "Expected invalid expiration malformed date");
+    assertOMException(exp6::valid, INVALID_REQUEST,
+        "'Date' must be in ISO 8601 format");
+
+    OmLCExpiration exp7 = new OmLCExpiration.Builder()
+        .setDays(0)
+        .build();
+    assertOMException(exp7::valid, INVALID_REQUEST,
+        "Either 'days' or 'date' should be specified, but not both or neither.");
   }
 
   @Test
@@ -90,7 +110,7 @@ public class TestOmLifeCycleConfiguration {
         .setPrefix("/spark/logs")
         .setExpiration(exp)
         .build();
-    assertTrue(r1.isValid(), "Expected a valid rule");
+    Assertions.assertDoesNotThrow(r1::valid);
 
     // Empty id should generate a 48 (default) bit one.
     OmLCRule r2 = new OmLCRule.Builder()
@@ -98,10 +118,9 @@ public class TestOmLifeCycleConfiguration {
         .setExpiration(exp)
         .build();
 
-    assertTrue(r2.isValid(), "Expected a valid rule");
-    assertEquals(OmLCRule.LC_ID_LENGTH, r2.getId().length(),
-            "Expected a " + OmLCRule.LC_ID_LENGTH + " length generated ID"
-    );
+    Assertions.assertDoesNotThrow(r2::valid);
+    Assertions.assertEquals(OmLCRule.LC_ID_LENGTH, r2.getId().length(),
+        "Expected a " + OmLCRule.LC_ID_LENGTH + " length generated ID");
   }
 
   @Test
@@ -117,7 +136,7 @@ public class TestOmLifeCycleConfiguration {
         .setId(new String(id))
         .setExpiration(exp)
         .build();
-    assertFalse(r1.isValid(), "Expected invalid rule with a long id");
+    assertOMException(r1::valid, INVALID_REQUEST, "ID length should not exceed allowed limit of 255");
 
     OmLCRule r2 = new OmLCRule.Builder()
         .setId("remove Spark logs after 30 days")
@@ -125,7 +144,8 @@ public class TestOmLifeCycleConfiguration {
         .setPrefix("/spark/logs")
         .setExpiration(null)
         .build();
-    assertFalse(r2.isValid(), "Expected invalid rule with a null expiration");
+    assertOMException(r2::valid, INVALID_REQUEST,
+        "At least one action needs to be specified in a rule");
 
     OmLCRule r3 = new OmLCRule.Builder()
         .setId("remove Spark logs after 30 days")
@@ -136,7 +156,8 @@ public class TestOmLifeCycleConfiguration {
             .setDate("10/10/2025")
             .build())
         .build();
-    assertFalse(r3.isValid(), "Expected invalid rule with an invalid expiration");
+    assertOMException(r3::valid, INVALID_REQUEST,
+        "Either 'days' or 'date' should be specified, but not both or neither.");
   }
 
   @Test
@@ -153,7 +174,7 @@ public class TestOmLifeCycleConfiguration {
             .build()))
         .build();
 
-    assertTrue(lcc.isValid(), "Expected a valid lifecycle configuration");
+    Assertions.assertDoesNotThrow(lcc::valid);
   }
 
   @Test
@@ -165,37 +186,19 @@ public class TestOmLifeCycleConfiguration {
 
     List<OmLCRule> rules = Collections.singletonList(rule);
 
-    OmLifecycleConfiguration lcc0 = new OmLifecycleConfiguration.Builder()
-        .setBucket("spark")
-        .setOwner("ozone")
-        .setRules(rules)
-        .build();
-    assertFalse(lcc0.isValid(),
-        "Expected invalid lifecycle configuration missing volume");
+    OmLifecycleConfiguration lcc0 = getOmLifecycleConfiguration(null, "bucket", "owner", rules);
+    assertOMException(lcc0::valid, INVALID_REQUEST, "Volume cannot be blank");
 
-    OmLifecycleConfiguration lcc1 = new OmLifecycleConfiguration.Builder()
-            .setOwner("ozone")
-            .setRules(rules)
-            .build();
-    assertFalse(lcc1.isValid(),
-            "Expected invalid lifecycle configuration missing bucket");
+    OmLifecycleConfiguration lcc1 = getOmLifecycleConfiguration("volume", null, "owner", rules);
+    assertOMException(lcc1::valid, INVALID_REQUEST, "Bucket cannot be blank");
 
-    OmLifecycleConfiguration lcc2 = new OmLifecycleConfiguration.Builder()
-        .setVolume("s3v")
-        .setBucket("spark")
-        .setRules(rules)
-        .build();
-    assertFalse(lcc2.isValid(),
-            "Expected invalid lifecycle configuration missing owner");
+    OmLifecycleConfiguration lcc2 = getOmLifecycleConfiguration("volume", "bucket", null, rules);
+    assertOMException(lcc2::valid, INVALID_REQUEST, "Owner cannot be blank");
 
-    OmLifecycleConfiguration lcc3 = new OmLifecycleConfiguration.Builder()
-        .setVolume("s3v")
-        .setBucket("spark")
-        .setOwner("ozone")
-        .setRules(Collections.emptyList())
-        .build();
-    assertFalse(lcc3.isValid(),
-            "Expected invalid lifecycle configuration missing rules");
+    OmLifecycleConfiguration lcc3 = getOmLifecycleConfiguration(
+        "volume", "bucket", "owner", Collections.emptyList());
+    assertOMException(lcc3::valid, INVALID_REQUEST,
+        "At least one rules needs to be specified in a lifecycle configuration");
 
     List<OmLCRule> rules4 = new ArrayList<>(
         OmLifecycleConfiguration.LC_MAX_RULES + 1);
@@ -206,35 +209,160 @@ public class TestOmLifeCycleConfiguration {
           .build();
       rules4.add(r);
     }
-    OmLifecycleConfiguration lcc4 = new OmLifecycleConfiguration.Builder()
-        .setVolume("s3v")
-        .setBucket("spark")
-        .setOwner("ozone")
-        .setRules(rules4)
-        .build();
-    assertFalse(lcc4.isValid(),
-            "Expected invalid lifecycle configuration exceeding "
-                    + OmLifecycleConfiguration.LC_MAX_RULES + " rules");
+    OmLifecycleConfiguration lcc4 = getOmLifecycleConfiguration("volume", "bucket", "owner", rules4);
+    assertOMException(lcc4::valid, INVALID_REQUEST,
+        "The number of lifecycle rules must not exceed the allowed limit of");
 
     List<OmLCRule> rules5 = rules4.subList(0, rules4.size() - 2);
     // last rule is invalid.
     rules5.add(new OmLCRule.Builder().build());
-    OmLifecycleConfiguration lcc5 = new OmLifecycleConfiguration.Builder()
-        .setVolume("s3v")
-        .setBucket("spark")
-        .setOwner("ozone")
-        .setRules(rules5)
-        .build();
-    assertFalse(lcc5.isValid(),
-            "Expected invalid lifecycle configuration with an invalid rule");
+    OmLifecycleConfiguration lcc5 = getOmLifecycleConfiguration("volume", "bucket", "owner", rules5);
 
-    OmLifecycleConfiguration lcc6 = new OmLifecycleConfiguration.Builder()
-        .setVolume("s3v")
-        .setBucket("spark")
-        .setOwner("ozone")
-        .setRules(Collections.nCopies(2, rule))
+    assertOMException(lcc5::valid, INVALID_REQUEST,
+        "At least one action needs to be specified in a rule");
+  }
+
+  @Test
+  public void testInValidOmLCRulePrefixFilterCoExist() {
+    OmLCRule rule1 = getOmLCRule("id", "prefix", true, 1, VALID_OM_LC_FILTER);
+    assertOMException(rule1::valid, INVALID_REQUEST, "Filter and Prefix cannot be used together");
+
+    OmLCRule rule2 = getOmLCRule("id", "", true, 1, VALID_OM_LC_FILTER);
+    assertOMException(rule2::valid, INVALID_REQUEST, "Filter and Prefix cannot be used together");
+  }
+
+  @Test
+  public void testValidFilter() {
+    OmLCFilter lcFilter1 = getFilter("prefix", null, null);
+    Assertions.assertDoesNotThrow(lcFilter1::valid);
+
+    OmLCFilter lcFilter2 = getFilter(null, Pair.of("key", "value"), null);
+    Assertions.assertDoesNotThrow(lcFilter2::valid);
+
+    OmLCFilter lcFilter3 = getFilter(null, null, VALID_OM_LC_AND_OPERATOR);
+    Assertions.assertDoesNotThrow(lcFilter3::valid);
+
+    OmLCFilter lcFilter4 = getFilter(null, null, null);
+    Assertions.assertDoesNotThrow(lcFilter4::valid);
+
+  }
+
+  @Test
+  public void testInValidFilter() {
+    OmLCFilter lcFilter1 = getFilter("prefix", Pair.of("key", "value"), VALID_OM_LC_AND_OPERATOR);
+    assertOMException(lcFilter1::valid, INVALID_REQUEST,
+        "Only one of 'Prefix', 'Tag', or 'AndOperator' should be specified");
+
+    OmLCFilter lcFilter2 = getFilter("prefix", Pair.of("key", "value"), null);
+    assertOMException(lcFilter2::valid, INVALID_REQUEST,
+        "Only one of 'Prefix', 'Tag', or 'AndOperator' should be specified");
+
+    OmLCFilter lcFilter3 = getFilter("prefix", null, VALID_OM_LC_AND_OPERATOR);
+    assertOMException(lcFilter3::valid, INVALID_REQUEST,
+        "Only one of 'Prefix', 'Tag', or 'AndOperator' should be specified");
+
+    OmLCFilter lcFilter4 = getFilter(null, Pair.of("key", "value"), VALID_OM_LC_AND_OPERATOR);
+    assertOMException(lcFilter4::valid, INVALID_REQUEST,
+        "Only one of 'Prefix', 'Tag', or 'AndOperator' should be specified");
+
+  }
+
+  @Test
+  public void testValidAndOperator() {
+    OmLifecycleRuleAndOperator andOperator1 = getAndOperator("prefix", Collections.singletonMap("tag1", "value1"));
+    Assertions.assertDoesNotThrow(andOperator1::valid);
+
+    OmLifecycleRuleAndOperator andOperator2 =
+        getAndOperator("prefix", ImmutableMap.of("tag1", "value1", "tag2", "value2"));
+    Assertions.assertDoesNotThrow(andOperator2::valid);
+
+    OmLifecycleRuleAndOperator andOperator3 = getAndOperator(
+        null, ImmutableMap.of("tag1", "value1", "tag2", "value2"));
+    Assertions.assertDoesNotThrow(andOperator3::valid);
+  }
+
+  @Test
+  public void testInValidAndOperator() {
+    OmLifecycleRuleAndOperator andOperator1 = getAndOperator("prefix", null);
+    assertOMException(andOperator1::valid, INVALID_REQUEST, "'Prefix' alone is not allowed");
+
+    OmLifecycleRuleAndOperator andOperator2 = getAndOperator(null, Collections.singletonMap("tag1", "value1"));
+    assertOMException(andOperator2::valid, INVALID_REQUEST,
+        "If 'Tags' are specified without 'Prefix', there should be more than one tag");
+
+    OmLifecycleRuleAndOperator andOperator3 = getAndOperator(null, null);
+    assertOMException(andOperator3::valid, INVALID_REQUEST, "Either 'Tags' or 'Prefix' must be specified.");
+  }
+
+  @Test
+  public void testInValidFilterInLCConfiguration() {
+    OmLCFilter invalidLCFilter = getFilter("prefix", Pair.of("key", "value"), VALID_OM_LC_AND_OPERATOR);
+    OmLCRule rule1 = getOmLCRule("id", null, true, 1, invalidLCFilter);
+    OmLifecycleConfiguration lcc0 =
+        getOmLifecycleConfiguration("volume", "bucket", "owner", Collections.singletonList(rule1));
+    assertOMException(lcc0::valid, INVALID_REQUEST,
+        "Only one of 'Prefix', 'Tag', or 'AndOperator' should be specified");
+  }
+
+  @Test
+  public void testInValidAndOperatorInLCConfiguration() {
+    OmLifecycleRuleAndOperator invalidAndOperator = getAndOperator("prefix", null);
+    OmLCFilter invalidLCFilter = getFilter("prefix", Pair.of("key", "value"), invalidAndOperator);
+    OmLCRule rule1 = getOmLCRule("id", null, true, 1, invalidLCFilter);
+    OmLifecycleConfiguration lcc0 =
+        getOmLifecycleConfiguration("volume", "bucket", "owner", Collections.singletonList(rule1));
+    assertOMException(lcc0::valid,
+        INVALID_REQUEST, "Only one of 'Prefix', 'Tag', or 'AndOperator' should be specified.");
+  }
+
+  private OmLifecycleConfiguration getOmLifecycleConfiguration(
+      String volume, String bucket, String owner, List<OmLCRule> rules) {
+    return new OmLifecycleConfiguration.Builder()
+        .setVolume(volume)
+        .setBucket(bucket)
+        .setOwner(owner)
+        .setRules(rules)
         .build();
-    assertFalse(lcc6.isValid(),
-        "Expected invalid lifecycle configuration with duplicated ruleID");
+  }
+
+  private OmLCRule getOmLCRule(String id, String prefix, boolean enabled, int expirationDays, OmLCFilter filter) {
+    OmLCRule.Builder rBuilder = new OmLCRule.Builder()
+        .setEnabled(enabled)
+        .setId(id)
+        .setPrefix(prefix)
+        .setFilter(filter);
+
+    if (expirationDays > 0) {
+      rBuilder.setExpiration(new OmLCExpiration.Builder()
+          .setDays(expirationDays).build());
+    }
+
+    return rBuilder.build();
+  }
+
+  private static OmLCFilter getFilter(String filterPrefix, Pair<String, String> filterTag,
+      OmLifecycleRuleAndOperator andOperator) {
+    OmLCFilter.Builder lcfBuilder = new OmLCFilter.Builder()
+        .setPrefix(filterPrefix)
+        .setAndOperator(andOperator);
+    if (filterTag != null) {
+      lcfBuilder.setTag(filterTag.getKey(), filterTag.getValue());
+    }
+    return lcfBuilder.build();
+  }
+
+  private static OmLifecycleRuleAndOperator getAndOperator(String prefix, Map<String, String> tags) {
+    return new OmLifecycleRuleAndOperator.Builder()
+        .setPrefix(prefix)
+        .setTags(tags)
+        .build();
+  }
+
+  private void assertOMException(Executable action, OMException.ResultCodes expectedResultCode,
+      String expectedMessageContent) {
+    OMException e = Assertions.assertThrows(OMException.class, action);
+    Assertions.assertEquals(expectedResultCode, e.getResult());
+    Assertions.assertTrue(e.getMessage().contains(expectedMessageContent),
+        "Expected: " + expectedMessageContent + "\n Actual: " + e.getMessage());
   }
 }

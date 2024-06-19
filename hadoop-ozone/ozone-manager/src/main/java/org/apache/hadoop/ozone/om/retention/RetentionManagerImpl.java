@@ -24,6 +24,7 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.hdds.conf.OzoneConfiguration;
 import org.apache.hadoop.ozone.OFSPath;
 import org.apache.hadoop.ozone.om.OzoneManager;
+import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.om.helpers.OmKeyInfo;
 import org.apache.hadoop.ozone.om.helpers.OmLCRule;
 import org.apache.hadoop.ozone.om.helpers.OmLifecycleConfiguration;
@@ -472,6 +473,14 @@ public class RetentionManagerImpl implements RetentionManager {
             while (iterator.hasNext() && isEnabled()) {
               lifecycleConfigurationCnt++;
               OmLifecycleConfiguration lcc = iterator.next();
+              try {
+                lcc.valid();
+              } catch (OMException exception) {
+                // Skipping invalid rules
+                LOG.error("Invalid lifecycle configuration for bucket {}: {}",
+                    lcc.getBucket(), exception.getMessage());
+                continue;
+              }
               buckets.add(lcc.getBucket());
               executor.submit(() -> processLifeCycleConfiguration(lcc));
               metrics.setLifecycleActiveThreadCount(executor.getActiveCount());

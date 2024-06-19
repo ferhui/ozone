@@ -59,10 +59,7 @@ public class RpcClientStub extends RpcClient {
       OmLifecycleConfiguration lifecycleConfiguration) throws IOException {
     // Inject owner name.
     lifecycleConfiguration.setOwner("owner");
-    if (!lifecycleConfiguration.isValid()) {
-      throw new OMException("Invalid lifecycle configuration",
-          OMException.ResultCodes.INVALID_REQUEST);
-    }
+    lifecycleConfiguration.valid();
     if (!existingBuckets.contains(getKey(lifecycleConfiguration))) {
       throw new OMException("Bucket doesn't exist", BUCKET_NOT_FOUND);
     }

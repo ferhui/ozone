@@ -374,8 +374,9 @@ public abstract class EndpointBase implements Auditor {
             lcc);
     } catch (OMException ex) {
       if (ex.getResult() == ResultCodes.INVALID_REQUEST) {
-        throw S3ErrorTable.newError(S3ErrorTable.INVALID_REQUEST,
-            bucketName);
+        OS3Exception exception = S3ErrorTable.newError(S3ErrorTable.INVALID_REQUEST, bucketName);
+        exception.setErrorMessage(ex.getMessage());
+        throw exception;
       } else if (ex.getResult() == ResultCodes.BUCKET_NOT_FOUND) {
         throw S3ErrorTable.newError(S3ErrorTable.NO_SUCH_BUCKET,
             bucketName);

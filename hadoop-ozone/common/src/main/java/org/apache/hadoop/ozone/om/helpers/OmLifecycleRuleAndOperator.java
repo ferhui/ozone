@@ -18,6 +18,8 @@
 
 package org.apache.hadoop.ozone.om.helpers;
 
+import org.apache.hadoop.ozone.om.exceptions.OMException;
+
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -44,6 +46,41 @@ public final class OmLifecycleRuleAndOperator {
   public String getPrefix() {
     return prefix;
   }
+
+  /**
+   * Validates the OmLifecycleRuleAndOperator.
+   * Ensures the following:
+   * - Either tags or prefix must be specified.
+   * - If there are tags and no prefix, the tags should be more than one.
+   * - Prefix alone is not allowed.
+   *
+   * @throws OMException if the validation fails.
+   */
+  public void valid() throws OMException {
+    if ((tags == null || tags.isEmpty()) && (prefix == null || prefix.isEmpty())) {
+      throw new OMException("Invalid lifecycle rule andOperator configuration: " +
+          "Either 'Tags' or 'Prefix' must be specified.",
+          OMException.ResultCodes.INVALID_REQUEST);
+    }
+
+    if (tags != null && !tags.isEmpty()) {
+      if (prefix == null || prefix.isEmpty()) {
+        if (tags.size() == 1) {
+          throw new OMException("Invalid lifecycle rule andOperator configuration: " +
+              "If 'Tags' are specified without 'Prefix', there should be more than one tag.",
+              OMException.ResultCodes.INVALID_REQUEST);
+        }
+      }
+    }
+
+    if (prefix != null && !prefix.isEmpty() && (tags == null || tags.isEmpty())) {
+      throw new OMException("Invalid lifecycle rule andOperator configuration: " +
+          "'Prefix' alone is not allowed.",
+          OMException.ResultCodes.INVALID_REQUEST);
+    }
+  }
+
+
 
   /**
    * The builder for the OmLifecycleRuleAndOperator class.

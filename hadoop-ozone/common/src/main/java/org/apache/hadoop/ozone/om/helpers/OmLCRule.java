@@ -19,6 +19,7 @@ package org.apache.hadoop.ozone.om.helpers;
 
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleRule;
 
 /**
@@ -118,17 +119,26 @@ public class OmLCRule {
     this.filter = filter;
   }
 
-  public boolean isValid() {
-    // TODO: consider refactor and raise different exception based on the issue.
+  public void valid() throws OMException {
     if (id.length() > LC_ID_MAX_LENGTH) {
-      return false;
+      throw new OMException("ID length should not exceed allowed limit of " + LC_ID_MAX_LENGTH,
+          OMException.ResultCodes.INVALID_REQUEST);
     }
 
-    if (expiration == null || !expiration.isValid()) {
-      return false;
+    if (expiration == null) {
+      throw new OMException("At least one action needs to be specified in a rule.",
+          OMException.ResultCodes.INVALID_REQUEST);
+    }
+    expiration.valid();
+
+    if (prefix != null && filter != null) {
+      throw new OMException("Filter and Prefix cannot be used together.",
+          OMException.ResultCodes.INVALID_REQUEST);
     }
 
-    return true;
+    if (filter != null) {
+      filter.valid();
+    }
   }
 
   public LifecycleRule getProtobuf() {

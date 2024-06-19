@@ -17,6 +17,7 @@
  */
 package org.apache.hadoop.ozone.om.helpers;
 
+import org.apache.hadoop.ozone.om.exceptions.OMException;
 import org.apache.hadoop.ozone.protocol.proto.OzoneManagerProtocolProtos.LifecycleExpiration;
 
 import java.time.LocalDate;
@@ -51,12 +52,17 @@ public class OmLCExpiration {
     this.date = date;
   }
 
-  public boolean isValid() {
+  public void valid() throws OMException {
+    if (days < 0) {
+      throw new OMException("'Days' for Expiration action must be a positive integer.",
+          OMException.ResultCodes.INVALID_REQUEST);
+    }
     boolean hasDays = days > 0;
     boolean hasDate = date != null && !date.isEmpty();
     // Either days or date should be used but not both
     if (hasDays == hasDate) {
-      return false;
+      throw new OMException("Invalid lifecycle configuration: Either 'days' or 'date' " +
+          "should be specified, but not both or neither.", OMException.ResultCodes.INVALID_REQUEST);
     }
 
     // The date value must conform to the ISO 8601 format.
@@ -64,11 +70,10 @@ public class OmLCExpiration {
       try {
         LocalDate.parse(date, DateTimeFormatter.ISO_DATE_TIME);
       } catch (DateTimeParseException ex) {
-        return false;
+        throw new OMException("Invalid lifecycle configuration: 'Date' must be in ISO 8601 format",
+            OMException.ResultCodes.INVALID_REQUEST);
       }
     }
-
-    return true;
   }
 
   public LifecycleExpiration getProtobuf() {

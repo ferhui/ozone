@@ -63,13 +63,7 @@ public class LifecycleConfigurationManagerImpl implements
     Preconditions.checkNotNull(lcc);
     String volumeName = lcc.getVolume();
     String bucketName = lcc.getBucket();
-
-    if (!lcc.isValid()) {
-      LOG.debug("Invalid lifecycle configuration arguments: /{}",
-          lcc.getFormattedKey());
-      throw new OMException("Lifecycle configuration is not valid",
-          INVALID_REQUEST);
-    }
+    lcc.valid();
 
     metadataManager.getLock().acquireWriteLock(BUCKET_LOCK, volumeName,
         bucketName);
